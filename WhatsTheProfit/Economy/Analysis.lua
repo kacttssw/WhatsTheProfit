@@ -1,0 +1,154 @@
+local _, W = ...
+local A={rows={},byID={},quotes={},revision=0}
+W.Analysis=A
+local function item(id)
+    local fn=C_Item and C_Item.GetItemInfo or GetItemInfo
+    if not fn then return {} end
+    local ok,name,link,quality,_,_,_,_,_,_,icon,_,_,_,bind=pcall(fn,id)
+    if not ok or not name then return {} end
+    return {name=name,link=link,quality=quality,icon=icon,bound=bind==1 or bind==4}
+end
+A.item=item
+
+local function requirements(recipe, stone)
+    local unresolved=recipe.requirementsUnknown
+    local names={}
+    for _,req in ipairs(recipe.requirements) do
+        local name=req.name
+        if req.type==1 and (name==stone.name or name=="Philosopher's Stone") then
+            local count=C_Item and C_Item.GetItemCount or GetItemCount
+            local ok,n=pcall(count,9149,true)
+            if ok and type(n)=="number" and n>0 then
+                name=name.." (owned)"
+            else
+                unresolved=true
+                name=name.." (unverified)"
+            end
+        elseif req.type~=0 then
+            unresolved=true
+        end
+        names[#names+1]=name
+    end
+    return unresolved, table.concat(names,", ")
+end
+
+function A.calculate(recipe,quotes,crafts)
+    return W.Economy.evaluate(recipe,quotes,{crafts=crafts,feeBps=W.options.feeBps,
+        maxAgeDays=W.options.maxAgeDays})
+end
+
+-- An analysis pass owns an immutable set of prices and recipe references.
+-- Replacing a snapshot is atomic so a partially loaded list is never ranked.
+function A.cancel()
+    A.revision=A.revision+1
+    A.busy=false
+end
+
+function A.refresh(done)
+    A.cancel()
+    local token=A.revision
+    local catalog,market=W.Catalog,W.Market
+    local connected=market.connect()
+    if market.state=="manual" then market.invalidate() end
+    local generation,source=market.revision,catalog.byID
+    local ids, recipes,quotes,items,issues={},{},{},{},{}
+    local rows,byID={},{}
+    local waiting=false
+    local stats={learned=0,missing=0,skipped=0,bound=0,positive=0,quotes=0}
+    for _,book in pairs(catalog.books) do
+        stats.learned=stats.learned+book.count
+        stats.skipped=stats.skipped+book.count-book.usable
+    end
+    for id in pairs(catalog.byItem) do ids[#ids+1]=id end
+    for _,recipe in pairs(source) do recipes[#recipes+1]=recipe end
+    local stone=item(9149)
+    local i,j=1,1
+    A.busy=true
+    local function step()
+        if token~=A.revision then return end
+        if InCombatLockdown() then A.cancel() return end
+        if source~=catalog.byID or generation~=market.revision then
+            A.cancel()
+            return done("retry")
+        end
+        if i<=#ids then
+            local batch={}
+            for k=i,math.min(i+19,#ids) do
+                local id=ids[k]
+                items[id]=item(id)
+                if not items[id].name then waiting=true end
+                batch[id]=true
+            end
+            if connected then
+                local valid,missing=market.snapshot(batch)
+                for id,q in pairs(valid) do quotes[id]=q stats.quotes=stats.quotes+1 end
+                for id,msg in pairs(missing) do issues[id]=msg end
+            end
+            i=i+20
+            return C_Timer.After(0,step)
+        end
+        for k=j,math.min(j+19,#recipes) do
+            local recipe=recipes[k]
+            local product=items[recipe.output.itemID]
+            local r=A.calculate(recipe,quotes,1)
+            if product.bound or r.status=="notTradable" then stats.bound=stats.bound+1
+            elseif r.status=="invalid" then stats.skipped=stats.skipped+1
+            else
+                local uncertain,required=requirements(recipe,stone)
+                local row={id=recipe.recipeID,recipe=recipe,product=product,result=r,
+                    name=recipe.name, key=recipe.name:lower(),cost=r.materialCost,
+                    profit=r.netProfit,roi=r.roi,uncertain=uncertain,required=required,
+                    incomplete=r.status~="estimated"}
+                if row.incomplete then stats.missing=stats.missing+1
+                elseif row.profit>0 then stats.positive=stats.positive+1 end
+                rows[#rows+1]=row
+                byID[row.id]=row
+            end
+        end
+        j=j+20
+        if j<=#recipes then return C_Timer.After(0,step) end
+        A.rows,A.byID,A.quotes,A.items,A.issues,A.stats=rows,byID,quotes,items,issues,stats
+        A.busy=false
+        done()
+        if waiting then
+            -- Catch successful cache loads that arrived before the first snapshot.
+            C_Timer.After(.6,function()
+                if token~=A.revision then return end
+                for id,meta in pairs(items) do
+                    if not meta.name and item(id).name then W.UI.schedule() return end
+                end
+            end)
+        end
+    end
+    step()
+end
+
+function A.filter(f)
+    local query=f.search:lower():match("^%s*(.-)%s*$")
+    local id=tonumber(query:match("item:(%d+)") or query)
+    local list={}
+    for _,row in ipairs(A.rows) do
+        local matches=query=="" or row.id==id or row.recipe.output.itemID==id
+            or row.key:find(query,1,true) or (row.product.name or ""):lower():find(query,1,true)
+        if matches and (not f.profession or f.profession==row.recipe.professionID)
+            and (not f.budget or (not row.uncertain and W.Economy.withinBudget(row.result,f.budget)))
+            and ((row.incomplete and f.incomplete) or
+                (not row.incomplete and (not f.positive or row.profit>0))) then
+            list[#list+1]=row
+        end
+    end
+    local sort=f.sort=="name" and "key" or f.sort
+    table.sort(list,function(a,b)
+        if a.incomplete~=b.incomplete then return b.incomplete end
+        local x,y=a[sort],b[sort]
+        if x~=y then
+            if x==nil or y==nil then return y==nil end
+            if f.descending then return x>y end
+            return x<y
+        end
+        if a.roi~=b.roi then return (a.roi or -math.huge)>(b.roi or -math.huge) end
+        if a.key~=b.key then return a.key<b.key end
+        return a.id<b.id
+    end)
+    return list
+end

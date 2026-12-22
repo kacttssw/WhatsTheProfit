@@ -1,0 +1,76 @@
+local _,W=...
+local U=W.UI
+function U.tip(frame,title,body)
+    frame:EnableMouse(true)
+    frame:SetScript("OnEnter",function(self)
+        local heading,lines=title,body
+        if type(title)=="function" then heading,lines=title(self) end
+        if not heading then return end
+        GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+        GameTooltip:SetText(heading,1,.82,.35)
+        if lines then GameTooltip:AddLine(lines,1,1,1,true) end
+        GameTooltip:Show()
+    end)
+    frame:SetScript("OnLeave",function() GameTooltip:Hide() end)
+end
+function U.itemTip(frame,resolve,click)
+    frame:SetScript("OnEnter",function(self)
+        local id,info=resolve()
+        if not id then return end
+        GameTooltip:SetOwner(self,"ANCHOR_RIGHT")
+        local ok=false
+        if info and info.link then ok=pcall(GameTooltip.SetHyperlink,GameTooltip,info.link)
+        elseif GameTooltip.SetItemByID then ok=pcall(GameTooltip.SetItemByID,GameTooltip,id) end
+        if not ok then GameTooltip:SetText("Item "..id) end
+        GameTooltip:Show()
+    end)
+    frame:SetScript("OnLeave",function() GameTooltip:Hide() end)
+    frame:SetScript("OnClick",function()
+        local _,item=resolve()
+        if item and item.link and IsShiftKeyDown() and ChatEdit_InsertLink then
+            if ChatEdit_InsertLink(item.link) then return end
+        end
+        if click then click() end
+    end)
+end
+function U.notice(row,r)
+    local flags={}
+    if #r.missing>0 then flags[#flags+1]="Missing price" end
+    if row.uncertain then flags[#flags+1]="Check requirements" end
+    if W.options.warnings then
+        if next(r.stale) then flags[#flags+1]="Old prices" end
+        if next(r.unknownAge) then flags[#flags+1]="Age unknown" end
+        if r.variableYield then flags[#flags+1]="Minimum yield" end
+    end
+    return table.concat(flags," · ")
+end
+function U.explain(row,column)
+    if not row then return end
+    local r=row.result
+    if column=="cost" then
+        local lines={}
+        for _,v in ipairs(r.reagents) do
+            lines[#lines+1]=(W.Analysis.items[v.itemID].name or v.itemID).." x"..v.quantity.."   "..U.money(v.total)
+        end
+        return "Material cost",table.concat(lines,"\n").."\nAll inputs valued at auction prices."
+    elseif column=="profit" then
+        return "Estimated operating profit","Gross  "..U.money(r.grossRevenue).."\nFee  "..U.money(r.auctionFee)..
+            "\nMaterials  "..U.money(r.materialCost).."\nProfit  "..U.money(r.netProfit,true).."\nAssumes a successful sale."
+    elseif column=="roi" then
+        return "Return on investment","Operating profit divided by material cost.\nExcludes tool purchases.\n"..U.percent(r.roi)
+    end
+    local lines={W.Catalog.books[row.recipe.professionID].name.." · Recipe "..row.id,
+        "Sale per unit  "..U.money(r.saleUnitPrice),"Output x"..r.outputQuantity}
+    if row.required~="" then lines[#lines+1]="Requires "..row.required end
+    for _,id in ipairs(r.missing or {}) do
+        lines[#lines+1]=U.warn.."Missing quote: "..(W.Analysis.items[id].name or id).."|r"
+    end
+    for id in pairs(r.stale) do
+        lines[#lines+1]=U.warn..(W.Analysis.items[id].name or id).." · "..W.Analysis.quotes[id].ageDays.." days old|r"
+    end
+    local sale=W.Analysis.quotes[row.recipe.output.itemID]
+    if sale then lines[#lines+1]="Sale quote age in days: "..(sale.ageDays or "?") end
+    lines[#lines+1]=U.notice(row,r)
+    lines[#lines+1]="Supply, variants and readiness unverified."
+    return row.name,table.concat(lines,"\n")
+end

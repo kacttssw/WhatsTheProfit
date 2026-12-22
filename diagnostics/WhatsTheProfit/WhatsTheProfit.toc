@@ -1,0 +1,9 @@
+## Interface: 16001
+## Title: WhatsTheProfit (WTP) - Diagnostics
+## Author: Kacttus Software
+## Notes: Local Forever capability checks. Use /wtp help.
+## OptionalDeps: Auctionator
+## SavedVariables: WhatsTheProfitDiagnostics
+
+Probe.lua
+Core.lua

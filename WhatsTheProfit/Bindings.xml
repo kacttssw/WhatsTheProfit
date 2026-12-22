@@ -1,0 +1,5 @@
+<Bindings>
+  <Binding name="WHATSTHEPROFIT_TOGGLE" header="WHATSTHEPROFIT" category="ADDONS">
+    WhatsTheProfit_Toggle()
+  </Binding>
+</Bindings>

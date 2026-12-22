@@ -1,0 +1,148 @@
+# Testing WhatsTheProfit
+
+## Offline checks
+
+From the repository root run `lua tests/run.lua` with Lua 5.1.
+The runner loads the production files in TOC order, checks the economy
+without game APIs, then loads the diagnostic addon with isolated stubs.
+Run `lua tests/bench.lua` for synthetic CPU measurements. The optional
+`python tools/test.py --bench` runs both under Lua 5.1 and LuaJIT 2.1
+using Lupa. The runner can use a local Lupa installation in `.local-test/`.
+For Windows with Python 3.9 the tested setup uses
+`python -m pip install --target .local-test lupa==2.9`.
+
+The benchmark repeats a three-input recipe 58 and 791 times per pass,
+then filters cached estimates. Treat results below clock resolution as
+unmeasured. Timings exclude client APIs, live scans, combat and rendering.
+The diagnostic checks below do not validate the production runtime.
+
+## Window test build
+
+Build with `python tools/package_ui.py`. Install the folder from the ZIP
+instead of the chat preview. Restart the game after TOC or binding changes.
+Keep the existing character SavedVariables. Test out of combat first.
+
+1. Open `/wtp` before opening a profession. Check the saved learned count,
+   frame placement, text clipping, button labels and coin textures. With
+   a new character, check the empty instructions and automatic scan.
+2. Reset filters. Check both professions separately, scroll to the last row
+   and reverse each sort. Test blank, 0, 1 and 50 gold. Press Enter to
+   commit. Compare the coin button with the character balance. A confirmed
+   owned Philosopher's Stone may now allow transmutes under a budget.
+3. Clear Profitable only. Search 9187 or 11467. Compare the selected
+   elixir with the individual Auctionator quotes. Try 1 and 10 crafts.
+   Check that Fire Oil yields 20 items from 10 crafts. Try Shift-click on
+   both quantity buttons, manual entry, Escape, links and drag-and-drop.
+4. Check incomplete rows and item tooltips alongside WhatsThisFor. Set a
+   zero fee, save and verify the calculation. Restore the old fee. Compare
+   before and after a manual auction search and a local Refresh.
+5. Move to both screen edges, expand details, close and reopen. Check
+   `/wtp reset`, `/wtp help`, `/wtp credits`, the optional toggle binding,
+   settings persistence after reload and behavior with Auctionator disabled.
+   Record the UI scale, resolution, client build and any Lua errors.
+
+## Legacy integration preview
+
+Build with `python tools/package_preview.py`. Use dist/WhatsTheProfit-preview.zip
+for local testing only. Restart the client after changing the TOC. Enable
+Auctionator and WhatsTheProfit. The preview retains the probe commands below.
+
+1. Run `/wtp catalog`. Expect connected if the update hook was registered.
+   Manual means quotes can be requested without update notifications.
+2. Open your own Alchemy window with filters cleared. Wait for the summary.
+   Repeat for Leatherworking. Compare ID counts and learned counts with
+   the character's UI. Use `/wtp scan` while the profession is open to retry.
+   Normalized entries exclude unsupported schematics. Close the window.
+3. Run `/wtp top`, `/wtp top 50` and `/wtp detail 11467`. The top five
+   are ordered by operating profit for one craft, including losses if
+   necessary. The optional budget uses whole gold, excludes unresolved
+   requirements and accepts zero. Old means over two days in this preview.
+   Compare material prices and output with `/wtp prices`. Missing prices
+   must not generate profit. These are estimates using 5% rounded up.
+   Supply, demand, variants, bindings, readiness and tool ownership remain
+   unverified. Never use these test rows as trading instructions.
+4. Search manually in the AH, wait for results and compare `/wtp catalog`
+   update counts. Rerun `/wtp top`. If needed, `/wtp refresh` clears WTP's
+   cache only. No WTP command scans the AH or initiates a transaction.
+5. Run `/reload`, then `/wtp catalog` before opening a profession. Books
+   should remain for this character. The session update count resets.
+   Try another character if available. Close the profession mid-scan to
+   verify that the previous book remains. Repeat with Auctionator disabled
+   and check for a diagnostic message instead of a Lua error.
+
+## Forever diagnostic checklist
+
+Build the diagnostic ZIP with `python tools/package_probe.py`. It contains
+only the probe TOC, Core.lua and Probe.lua. See the
+[observations](forever-observations.md) for build-specific results.
+
+Use a test character out of combat. Extract the test ZIP under
+`_forever_/Interface/AddOns/` with the game closed if it is not installed.
+Check for exactly one WhatsTheProfit folder containing WhatsTheProfit.toc.
+Enable WhatsTheProfit and Auctionator. The login message gives the command
+alias. If another addon already registered /wtp, try /whatstheprofit.
+
+## First session
+
+1. Run `/wtp status` and `/wtp prices`. Compare build, interface, locale,
+   Auctionator version, callback and prices with the client. The seven
+   IDs cover Sungrass, Goldthorn, Crystal Vial, Elixir of Greater Agility,
+   Deeprock Salt, Refined Deeprock Salt and Salt Shaker. Retry after
+   hovering an uncached item. Zero days is a day bucket, not a timestamp.
+2. Open your own profession, wait for it to load and run `/wtp recipe`.
+   Compare profession ID, name, rank and cap with the UI. The learning
+   counts cover only the first 40 IDs. Elixir 11467 is checked separately
+   if listed. Try a filter, clear it and repeat. Repeat
+   for a second profession if available. In Alchemy use `/wtp recipe 11467`.
+   Compare learned status, output 9187, yield and one each of 8838, 3821,
+   8925. Record differences. A direct lookup alone cannot prove ownership.
+   Optional checks include Mooncloth 18560 and Arcanite 17187.
+3. At the AH manually search Sungrass, open the offers and wait. Run
+   `/wtp depth 8838` before leaving the results. Compare the first five
+   rows with visible quantities and unit or total buyouts. Note whether
+   the UI allows selecting a partial stack without confirming a purchase.
+   Repeat with Salt Shaker and `/wtp depth 15846` when listed. Item results
+   use the last observed item key. A missing event, incomplete page, legacy
+   AH or stale cache can give no rows. This does not prove zero supply.
+4. Run `/wtp prices`, `/wtp salt` and `/wtp status`. Compare event counters
+   before and after searches. If you already planned an Auctionator scan,
+   repeat after it finishes. WTP does not request a scan.
+5. Log out normally or use `/reload` to flush SavedVariables. The account
+   file is `_forever_/WTF/Account/<account>/SavedVariables/WhatsTheProfit.lua`.
+   Share only this file or paste diagnostic lines without the account path.
+   It retains up to 300 timestamped lines across sessions. Event counters
+   reset on reload. Record visible discrepancies separately. Do not send
+   an entire WTF directory. Disable the probe after testing if desired.
+
+## Follow-up checks
+
+- Run `/wtp cooldowns` with the character's own profession open. Compare
+  with the active recipe timer in the UI. Leave the window open until
+  the checked count appears. The scan reads 20 IDs per batch and prints
+  up to 15 timer candidates. A positive recipe timer or a spell duration
+  over two seconds is a candidate, not proof of an active cooldown.
+  For Leatherworking, output15409 counts matching output IDs across all
+  returned recipes, including unlearned recipes. Unresolved outputs
+  prevent a definitive absence claim. Recipe values are the first three raw
+  returns. Spell and bag slot values show start/duration/enabled. A spell
+  lookup by recipe ID is experimental. Missing values do not imply readiness.
+- Run `/wtp salt` with the bank open if available. Compare default count,
+  bank-inclusive count and matching bag slots. Check where the tool is
+  stored before interpreting a zero. No need to move it or use it.
+
+- Repeat with Auctionator disabled. Expect no Lua errors and unavailable
+  quotes. Re-enable it afterwards. Check coexistence with WhatsThisFor.
+- If you already own a Salt Shaker, record the tooltip requirements, bag
+  count and remaining cooldown. Only during a normal planned use, compare
+  counts of 8150 and 15409 and run `/wtp salt` before and after. A zero
+  duration or no tool is inconclusive. Compare a full observed duration to
+  the unverified 255600-second hypothesis. Check shared timers separately.
+- Check existing successful AH receipts for sale total, quantity, returned
+  deposit, cut, net payout and AH type. Compare different totals near fee
+  rounding boundaries and stack sizes. Check allowed price increments in
+  the listing UI without submitting. Never infer a sale from a missing
+  listing. No transaction is required for this checklist.
+
+All prices are copper. `nil` means no value returned, `unavailable` means
+the function was absent, and `error` means the call failed. None means
+free materials. The probe does not read mail or persist seller identities.

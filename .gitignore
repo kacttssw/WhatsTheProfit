@@ -1,0 +1,5 @@
+.local-test/
+dist/
+__pycache__/
+WhatsTheProfit.lua
+*.bak
