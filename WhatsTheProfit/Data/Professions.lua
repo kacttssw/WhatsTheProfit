@@ -58,7 +58,7 @@ function reader.request(manual)
         if expected ~= line.professionID then return finish(nil,"Profession changed.") end
         local book = {id=expected, name=line.professionName or tostring(expected),
             skill=line.skillLevel, maxSkill=line.maxSkillLevel, total=#ids,
-            learned={}, count=0, recipes={}, usable=0, skipped={}}
+            learned={}, count=0, recipes={}, usable=0, skipped={}, skippedNames={}}
         local seen, index, pending = {}, 1, false
         local function step()
             local current = context(api)
@@ -83,6 +83,7 @@ function reader.request(manual)
                         book.usable = book.usable + 1
                     else
                         book.skipped[id] = reason
+                        book.skippedNames[id] = info.name
                         if reason == "pending" then pending = true end
                     end
                 end

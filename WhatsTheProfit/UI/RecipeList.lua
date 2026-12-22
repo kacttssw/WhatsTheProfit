@@ -70,8 +70,7 @@ function U.drawRows()
     U.offset=math.max(0,math.min(limit,U.offset))
     U.syncSlider(U.scroll,limit,U.offset)
     for _,c in ipairs(columns) do
-        local arrow=W.filters.sort==c.key and (W.filters.descending and " v" or " ^") or ""
-        c.button:SetText(c.title..arrow)
+        U.arrowTitle(c.button,c.title,W.filters.sort==c.key,W.filters.descending)
     end
     for i,line in ipairs(U.lines) do
         local row=U.list[U.offset+i]

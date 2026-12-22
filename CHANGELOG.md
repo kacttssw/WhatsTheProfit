@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Grouped excluded recipes by reason with counts. The profession arrow
+  now points down when closed and up while the menu is open.
+
+- Added average material cost per unit, profit per craft and profit per
+  unit to recipe details. Batch estimates keep the list on one craft.
+- Added budget coin previews, exclusion reasons and native sort arrows
+  where available. Preserved the compact window dimensions.
+
 - Added the compact opportunity window, sortable filters, optional keybinding,
   settings, item tooltips and an expandable batch simulator for local testing.
 - Added Auctionator price and age queries, update notifications and a

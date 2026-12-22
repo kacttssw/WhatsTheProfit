@@ -102,28 +102,36 @@ local function create()
     U.line(panel,16,108,288)
     U.label(panel,16,111,170,18,"Materials","GameFontNormal")
     U.label(panel,173,111,131,18,"Total cost","GameFontNormalSmall","RIGHT")
-    panel.materials=U.place(CreateFrame("Frame",nil,panel),panel,16,132,288,80)
-    for i=1,4 do slots[i]=material(i) end
+    panel.materials=U.place(CreateFrame("Frame",nil,panel),panel,16,132,288,60)
+    for i=1,3 do slots[i]=material(i) end
     panel.materials:EnableMouseWheel(true)
     panel.materials:SetScript("OnMouseWheel",function(_,delta)
         U.materialOffset=U.materialOffset-delta
         renderMaterials()
     end)
-    panel.scroll=U.slider(panel.materials,275,0,80,function(n) U.materialOffset=n renderMaterials() end)
-    pair("materialCost",215,"Material cost")
-    panel.requires=U.label(panel,16,235,288,18,"","GameFontHighlightSmall")
-    local requirements=U.place(CreateFrame("Frame",nil,panel),panel,16,235,288,18)
+    panel.scroll=U.slider(panel.materials,275,0,60,function(n) U.materialOffset=n renderMaterials() end)
+    pair("materialCost",193,"Material cost")
+    U.tip(pair("unitCost",211,"Cost per unit"),"Average material cost","Material cost divided by total output. Decimal values are in copper.")
+    panel.requires=U.label(panel,16,229,288,18,"","GameFontHighlightSmall")
+    local requirements=U.place(CreateFrame("Frame",nil,panel),panel,16,229,288,18)
     U.tip(requirements,function() return U.explain(panel.row) end)
-    U.line(panel,16,257,288)
-    pair("saleUnitPrice",263,"Unit sale price")
-    pair("grossRevenue",282,"Gross revenue")
-    pair("auctionFee",301,"AH fee")
-    pair("netRevenue",320,"Net revenue")
-    U.fill(panel,12,343,296,42,.16,.13,.06,.85)
-    U.label(panel,16,344,288,16,"Estimated operating profit","GameFontNormalSmall","CENTER")
-    panel.profit=U.label(panel,16,359,288,24,"","GameFontNormalLarge","CENTER")
-    U.tip(pair("roi",389,"ROI"),"Return on investment","Operating profit divided by material cost. Tool purchases excluded.")
-    pair("margin",407,"Profit margin")
+    U.line(panel,16,248,288)
+    pair("saleUnitPrice",250,"Unit sale price")
+    pair("grossRevenue",268,"Gross revenue")
+    pair("auctionFee",286,"AH fee")
+    pair("netRevenue",304,"Net revenue")
+    U.fill(panel,12,324,296,42,.16,.13,.06,.85)
+    panel.heading=U.label(panel,16,325,288,16,"","GameFontNormalSmall","CENTER")
+    panel.profit=U.label(panel,16,341,288,24,"","GameFontNormalLarge","CENTER")
+    local average="Batch profit after fees divided by the number of %s. Decimal values are in copper."
+    U.tip(pair("profitPerCraft",367,"Profit per craft"),"Average profit",average:format("crafts"))
+    U.tip(pair("profitPerUnit",385,"Profit per unit"),"Average profit",average:format("units produced"))
+    local ratios=U.place(CreateFrame("Frame",nil,panel),panel,16,404,288,18)
+    U.label(ratios,0,0,33,18,"ROI","GameFontHighlightSmall")
+    fields.roi=U.label(ratios,33,0,95,18,"","GameFontHighlight","RIGHT")
+    U.label(ratios,144,0,74,18,"Profit margin","GameFontHighlightSmall")
+    fields.margin=U.label(ratios,218,0,70,18,"","GameFontHighlight","RIGHT")
+    U.tip(ratios,"ROI and profit margin","ROI divides operating profit by material cost. Margin divides it by gross revenue. Both exclude tool purchases.")
     U.tip(pair("breakEven",425,"Break-even per unit"),"Break-even","Minimum unit sale price covering materials after fees. Excludes lost deposits and tool purchases.")
     panel.note=U.label(panel,16,446,288,40,"","GameFontHighlightSmall")
     panel.note:SetWordWrap(true)
@@ -150,8 +158,12 @@ function U.drawDetails()
     renderMaterials()
     for key,label in pairs(fields) do
         if key=="roi" or key=="margin" then label:SetText(U.percent(r[key]))
+        elseif key=="unitCost" then label:SetText(U.average(r.materialCost and r.materialCost/r.outputQuantity))
+        elseif key=="profitPerCraft" or key=="profitPerUnit" then label:SetText(U.average(r[key],true))
         else label:SetText(U.money(r[key])) end
     end
+    panel.heading:SetText(U.crafts==1 and "Estimated profit · 1 craft" or
+        ("Estimated batch profit · "..U.crafts.." crafts"))
     panel.profit:SetText(U.money(r.netProfit,true))
     panel.requires:SetText(row.required~="" and ("Requires: "..row.required) or
         (row.uncertain and "Requirements unknown" or ("Output per craft: "..row.recipe.output.minQuantity)))
@@ -169,7 +181,7 @@ function U.drawDetails()
     if overflow then line=U.warn.."Batch too large. Reset to one craft.|r" end
     if U.crafts>1 then line=line.."\nConstant prices assumed." end
     if W.filters.budget and r.materialCost and r.materialCost>W.filters.budget then
-        line=U.warn.."Batch exceeds budget.|r\nConstant prices assumed."
+        line=U.warn.."Batch exceeds budget.|r\n"..line
     end
     panel.note:SetText(line)
     panel:Show()

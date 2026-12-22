@@ -1,12 +1,12 @@
 local _, W = ...
-local A={rows={},byID={},quotes={},revision=0}
+local A={rows={},byID={},quotes={},excluded={},revision=0}
 W.Analysis=A
 local function item(id)
     local fn=C_Item and C_Item.GetItemInfo or GetItemInfo
     if not fn then return {} end
     local ok,name,link,quality,_,_,_,_,_,_,icon,_,_,_,bind=pcall(fn,id)
     if not ok or not name then return {} end
-    return {name=name,link=link,quality=quality,icon=icon,bound=bind==1 or bind==4}
+    return {name=name,link=link,quality=quality,icon=icon,bound=bind==1 or bind==4,bind=bind}
 end
 A.item=item
 
@@ -52,12 +52,18 @@ function A.refresh(done)
     if market.state=="manual" then market.invalidate() end
     local generation,source=market.revision,catalog.byID
     local ids, recipes,quotes,items,issues={},{},{},{},{}
-    local rows,byID={},{}
+    local rows,byID,excluded={},{},{}
+    local function exclude(id,name,reason)
+        excluded[#excluded+1]={id=id,name=name or ("Recipe #"..id),reason=reason}
+    end
     local waiting=false
     local stats={learned=0,missing=0,skipped=0,bound=0,positive=0,quotes=0}
     for _,book in pairs(catalog.books) do
         stats.learned=stats.learned+book.count
-        stats.skipped=stats.skipped+book.count-book.usable
+        for id,reason in pairs(book.skipped or {}) do
+            exclude(id,book.skippedNames and book.skippedNames[id],reason)
+            stats.skipped=stats.skipped+1
+        end
     end
     for id in pairs(catalog.byItem) do ids[#ids+1]=id end
     for _,recipe in pairs(source) do recipes[#recipes+1]=recipe end
@@ -91,8 +97,13 @@ function A.refresh(done)
             local recipe=recipes[k]
             local product=items[recipe.output.itemID]
             local r=A.calculate(recipe,quotes,1)
-            if product.bound or r.status=="notTradable" then stats.bound=stats.bound+1
-            elseif r.status=="invalid" then stats.skipped=stats.skipped+1
+            if product.bound or r.status=="notTradable" then
+                stats.bound=stats.bound+1
+                exclude(recipe.recipeID,recipe.name,product.bind==1 and "pickup" or
+                    product.bind==4 and "quest" or "notTradable")
+            elseif r.status=="invalid" then
+                stats.skipped=stats.skipped+1
+                exclude(recipe.recipeID,recipe.name,r.reason)
             else
                 local uncertain,required=requirements(recipe,stone)
                 local row={id=recipe.recipeID,recipe=recipe,product=product,result=r,
@@ -107,6 +118,11 @@ function A.refresh(done)
         end
         j=j+20
         if j<=#recipes then return C_Timer.After(0,step) end
+        table.sort(excluded,function(a,b)
+            if a.name==b.name then return a.id<b.id end
+            return a.name<b.name
+        end)
+        A.excluded=excluded
         A.rows,A.byID,A.quotes,A.items,A.issues,A.stats=rows,byID,quotes,items,issues,stats
         A.busy=false
         done()

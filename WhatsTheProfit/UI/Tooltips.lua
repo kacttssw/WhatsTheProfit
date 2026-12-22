@@ -1,5 +1,34 @@
 local _,W=...
 local U=W.UI
+local reasons={
+    pickup="Binds when picked up",quest="Quest item",notTradable="Cannot be traded",
+    noOutput="No output item",yield="Unknown yield",alternatives="Alternative reagents",
+    noInputs="No required materials",pending="Recipe data unavailable",
+    invalidInput="Invalid input",invalidRecipe="Invalid recipe",invalidReagent="Invalid reagent",
+    invalidQuote="Invalid price",invalidTool="Invalid tool",overflow="Amount too large",
+    invalidPolicy="Invalid fee policy",invalidOptions="Invalid settings"
+}
+function U.exclusions()
+    local entries=W.Analysis.excluded
+    local groups,headings={},{}
+    for _,entry in ipairs(entries) do
+        local reason=reasons[entry.reason] or "Unsupported recipe"
+        if not groups[reason] then
+            groups[reason]={}
+            headings[#headings+1]=reason
+        end
+        local names=groups[reason]
+        names[#names+1]=entry.name
+    end
+    table.sort(headings)
+    local sections={}
+    for _,reason in ipairs(headings) do
+        local names=groups[reason]
+        sections[#sections+1]=U.gold..reason.." ("..#names..")|r\n  "..table.concat(names,"\n  ")
+    end
+    if #entries==0 then sections[1]="No excluded recipes." end
+    return "Excluded recipes ("..#entries..")",table.concat(sections,"\n\n")
+end
 function U.tip(frame,title,body)
     frame:EnableMouse(true)
     frame:SetScript("OnEnter",function(self)

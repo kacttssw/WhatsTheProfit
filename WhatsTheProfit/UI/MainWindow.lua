@@ -22,10 +22,15 @@ function U.resetPosition()
     W.options.x,W.options.y=nil,nil
     if U.main then position() end
 end
+local function updateProfessionTitle()
+    local book=W.Catalog.books[W.filters.profession]
+    local open=U.menu:IsShown()
+    -- The unrotated Forever atlas points down.
+    U.arrowTitle(U.prof,book and book.name or "All professions",true,open,open and " ^" or " v")
+end
 local function updateControls()
     local f=W.filters
-    local book=W.Catalog.books[f.profession]
-    U.prof:SetText((book and book.name or "All professions").."  v")
+    updateProfessionTitle()
     U.positive:SetChecked(f.positive)
     U.incomplete:SetChecked(f.incomplete)
     if not U.search:HasFocus() then U.search:SetText(f.search) end
@@ -48,10 +53,10 @@ function U.apply(reset)
     U.drawRows()
     U.drawDetails()
     local s=A.stats
-    U.summary:SetText(string.format("%d shown  •  %d learned  •  %d incomplete  •  %d excluded",
-        #U.list,s.learned,s.missing,s.bound+s.skipped))
+    U.summary:SetText(string.format("%d shown  •  %d learned  •  %d incomplete  •  %d excluded (?)",
+        #U.list,s.learned,s.missing,#A.excluded))
     local market=W.Market.state
-    U.source:SetText(string.format("Auctionator: %s   •   AH Only   •   %.2f%% fee",market or "?",W.options.feeBps/100))
+    U.source:SetText(string.format("Auctionator: %s   •   AH Only   •   %s%% AH fee",market or "?",tostring(W.options.feeBps/100)))
     local msg
     if market=="unavailable" or market=="incompatible" then
         msg="Auctionator "..market.."\n\nEnable a compatible Auctionator build and reload."
@@ -154,6 +159,8 @@ local function create()
     U.menu:SetFrameStrata("FULLSCREEN_DIALOG")
     U.menu:EnableMouse(true)
     U.menu:Hide()
+    U.menu:SetScript("OnShow",updateProfessionTitle)
+    U.menu:SetScript("OnHide",updateProfessionTitle)
     local bg=U.menu:CreateTexture(nil,"BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(.03,.025,.02,.99)
@@ -167,7 +174,11 @@ local function create()
     U.label(main,18,63,48,24,"Budget","GameFontNormalSmall")
     U.budget=U.edit(main,74,63,90,13)
     U.label(main,166,63,12,24,"g","GameFontNormal")
-    U.tip(U.budget,"Investment budget","Gold for one craft. Leave blank for no limit. Unverified tool requirements are excluded when a limit is active.")
+    U.tip(U.budget,function(self)
+        local amount=U.amount(self:GetText():gsub(",","."))
+        local value=amount and U.money(amount) or (amount==false and "Invalid amount" or "No limit")
+        return "Investment budget  ·  "..value,"Enter gold for one craft, up to four decimal places. Leave blank for no limit. A limit excludes unverified tool requirements."
+    end)
     U.budget:HookScript("OnEditFocusLost",function(self)
         local amount=U.amount(self:GetText():gsub(",","."))
         if amount~=false then W.filters.budget=amount
@@ -179,7 +190,16 @@ local function create()
         self:ClearFocus()
     end)
     local wallet=U.button(main,181,63,28,23,"",function()
-        if GetMoney then W.filters.budget=GetMoney() U.apply(true) end
+        if GetMoney then
+            local balance=GetMoney()
+            if U.budget:HasFocus() then
+                U.budget:SetText((budgetText(balance)))
+                U.budget:ClearFocus()
+            else
+                W.filters.budget=balance
+                U.apply(true)
+            end
+        end
     end)
     U.icon(wallet,6,4,15):SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
     U.tip(wallet,"Use available gold","Copy this character's current balance into the budget.")
@@ -200,6 +220,8 @@ local function create()
     U.reset:Hide()
     U.line(main,18,439,564)
     U.summary=U.label(main,20,444,475,19,"","GameFontHighlightSmall")
+    U.summaryArea=U.place(CreateFrame("Frame",nil,main),main,20,444,475,19)
+    U.tip(U.summaryArea,U.exclusions)
     U.source=U.label(main,20,464,471,19,"","GameFontNormalSmall")
     U.button(main,501,453,80,24,"Credits",function() U.info(true) end)
     main:SetScript("OnHide",function()

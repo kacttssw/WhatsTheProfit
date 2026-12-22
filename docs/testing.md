@@ -41,6 +41,29 @@ Keep the existing character SavedVariables. Test out of combat first.
    settings persistence after reload and behavior with Auctionator disabled.
    Record the UI scale, resolution, client build and any Lua errors.
 
+### Refinement checks for Forever 1.60.1 (71542), enUS
+
+- Check the profession arrow points down when closed, up when open,
+  then down after selection, a second click or Reset. Hover the summary
+  and verify each exclusion reason appears once with its count and
+  alphabetized recipe names. Group counts should sum to the footer total.
+
+- Save a 5% fee, enable Remember filters and set a 1g budget. Enable
+  Profitable only and Show incomplete, sort ROI descending, then use
+  `/reload` and reopen `/wtp`. Verify each setting before changing filters.
+- Hover the summary. Compare each excluded name and reason with the
+  profession and item tooltip. Reopen professions to refresh older
+  catalog entries shown by recipe ID. Check that missing quotes are
+  counted separately. Check the fourth material by scrolling.
+- Enter 360.1224, press Enter and hover the budget. Expect 360g 12s 24c.
+  Try the wallet button while editing. Restore 1g for the batch check.
+- With Fire Oil at 68c, Firefin Snapper at 24c and Empty Vial at 10c,
+  ten crafts produce 20 units costing 29c each. With 5% fees the batch
+  earns 712c, averaging 71.2c per craft and 35.6c per unit. At 200 crafts
+  the 11600c cost triggers a budget warning and profit is 14240c.
+  The list still shows one craft. Recalculate if quotes change. Check
+  readability at both screen edges. No purchases or crafting required.
+
 ## Legacy integration preview
 
 Build with `python tools/package_preview.py`. Use dist/WhatsTheProfit-preview.zip

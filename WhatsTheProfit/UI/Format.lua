@@ -25,6 +25,14 @@ function U.percent(n,short)
     return n and U.color(n)..string.format(short and "%.1f%%" or "%.2f%%",n).."|r" or U.dash
 end
 
+-- A batch fee can leave fractional copper in per-craft and per-unit averages.
+function U.average(n,signed)
+    if not n or n==math.floor(n) then return U.money(n,signed) end
+    local value=string.format("%.2f",math.abs(n)):gsub("0+$",""):gsub("%.$","")
+    if value=="0" then value="<0.01" end
+    return (signed and U.color(n) or "|cffffffff")..(n<0 and "-" or signed and "+" or "")..value.."c|r"
+end
+
 function U.place(obj,parent,x,y,w,h)
     obj:SetPoint("TOPLEFT",parent,"TOPLEFT",x,-y)
     obj:SetSize(w,h)
@@ -48,6 +56,23 @@ function U.button(parent,x,y,w,h,text,click)
     b:SetText(text)
     b:SetScript("OnClick",click)
     return b
+end
+function U.arrowTitle(button,title,active,flipped,fallback)
+    local atlas="auctionhouse-ui-sortarrow"
+    if active and not button.wtpArrow and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(atlas) then
+        local arrow=button:CreateTexture(nil,"OVERLAY")
+        arrow:SetAtlas(atlas)
+        arrow:SetSize(12,8)
+        arrow:SetPoint("RIGHT",button,"RIGHT",-9,0)
+        button.wtpArrow=arrow
+    end
+    if button.wtpArrow then
+        button.wtpArrow:SetShown(active)
+        button.wtpArrow:SetRotation(flipped and math.pi or 0)
+    elseif active then
+        title=title..(fallback or (flipped and " v" or " ^"))
+    end
+    button:SetText(title)
 end
 function U.edit(parent,x,y,w,len)
     local b=U.place(CreateFrame("EditBox",nil,parent,"InputBoxTemplate"),parent,x,y,w,24)

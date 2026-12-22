@@ -41,9 +41,12 @@ function methods:RegisterEvent(name) self[name]=true end
 function methods:IsShown() return self.shown end
 function methods:IsMouseOver() return false end
 function methods:Hide() if self.shown then self.shown=false self:fire("OnHide") end end
-function methods:Show() self.shown=true end
+function methods:Show() if not self.shown then self.shown=true self:fire("OnShow") end end
 function methods:SetShown(s) if s then self:Show() else self:Hide() end end
 function methods:SetText(t) self.text=t end
+function methods:AddLine(t) self.lastLine=t end
+function methods:SetAtlas(t) self.atlas=t end
+function methods:SetRotation(n) self.rotation=n end
 function methods:GetText() return self.text end
 function methods:HasFocus() return self.focus end
 function methods:ClearFocus() self.focus=false self:fire("OnEditFocusLost") end
@@ -106,6 +109,12 @@ event("PLAYER_LOGIN")
 local u=W.UI
 cmd("")
 assert(u.visible() and u.empty.text:find("Discover"))
+assert(select(2,u.exclusions())=="No excluded recipes.")
+assert(u.prof.text=="All professions v")
+u.prof:fire("OnClick")
+assert(u.prof.text=="All professions ^")
+u.prof:fire("OnClick")
+assert(u.prof.text=="All professions v")
 local book={id=171,name="Alchemy",skill=300,maxSkill=300,learned={},recipes={},count=21,usable=21,total=197,skipped={}}
 local function recipe(id,out,name,inputs,req)
     book.learned[id]=true
@@ -117,6 +126,9 @@ recipe(11467,9187,"Agility",{{itemID=8838,quantity=1},{itemID=3821,quantity=1},{
 W.Catalog.commit(book)
 click(u.main,"Refresh")
 assert(#u.list==18 and u.list[1].id==20 and W.Analysis.stats.bound==1)
+u.summaryArea:fire("OnEnter")
+assert(game.GameTooltip.text=="Excluded recipes (1)")
+assert(game.GameTooltip.lastLine:find("Sample 3") and game.GameTooltip.lastLine:find("Binds when picked up"))
 assert(#u.lines==12)
 u.listArea:fire("OnMouseWheel",-1)
 assert(u.offset==3 and u.lines[1].row.id==17)
@@ -164,6 +176,61 @@ cmd("settings")
 game.WhatsTheProfitOptions.fee:SetText("0")
 click(game.WhatsTheProfitOptions,"Save")
 assert(u.list[1].profit==9905)
+game.C_Texture={GetAtlasInfo=function() return {} end}
+prices[6359],prices[3371],prices[6371]=24,10,68
+local updated={learned={},recipes={}}
+for key,value in pairs(book) do if not updated[key] then updated[key]=value end end
+for id,r in pairs(book.recipes) do updated.recipes[id]=r updated.learned[id]=true end
+book=updated
+recipe(7837,6371,"Fire Oil",{{itemID=6359,quantity=2},{itemID=3371,quantity=1}})
+book.recipes[7837].output.minQuantity=2
+book.learned[777],book.learned[778]=true,true
+book.skipped={[777]="alternatives",[778]="alternatives"}
+book.skippedNames={[777]="Choice",[778]="Another choice"}
+book.count,book.usable=24,22
+W.Catalog.commit(book)
+click(u.main,"Refresh")
+assert(u.prof.wtpArrow.rotation==0)
+u.prof:fire("OnClick")
+assert(u.menu:IsShown() and u.prof.wtpArrow.rotation==math.pi)
+click(u.menu,"Alchemy  (24)")
+assert(not u.menu:IsShown() and u.prof.text=="Alchemy" and u.prof.wtpArrow.rotation==0)
+u.prof:fire("OnClick")
+click(u.menu,"All professions")
+assert(u.prof.wtpArrow.rotation==0 and u.prof.text=="All professions")
+u.summaryArea:fire("OnEnter")
+assert(game.GameTooltip.text=="Excluded recipes (3)")
+assert(game.GameTooltip.lastLine==u.gold.."Alternative reagents (2)|r\n  Another choice\n  Choice\n\n"..
+    u.gold.."Binds when picked up (1)|r\n  Sample 3")
+u.budget:SetText("360,1224")
+u.budget:ClearFocus()
+u.budget:fire("OnEnter")
+assert(game.GameTooltip.text:find("3601224c") and W.filters.budget==3601224)
+u.budget:SetText("1")
+u.budget:ClearFocus()
+cmd("7837")
+cell:fire("OnClick")
+local function crafts(n)
+    u.details.count:SetText(tostring(n))
+    u.details.count:fire("OnEnterPressed")
+    return u.details.result
+end
+assert(u.details.heading.text:find("1 craft"))
+local oil=crafts(10)
+assert(oil.outputQuantity==20 and oil.materialCost==580 and oil.netProfit==780)
+assert(oil.profitPerUnit==39 and oil.profitPerCraft==78 and u.list[1].profit==78)
+assert(u.details.heading.text:find("batch profit") and not u.details.note.text:find("exceeds"))
+cmd("settings")
+game.WhatsTheProfitOptions.fee:SetText("5")
+click(game.WhatsTheProfitOptions,"Save")
+oil=crafts(10)
+assert(oil.auctionFee==68 and oil.netProfit==712)
+assert(u.average(oil.profitPerUnit,true):find("+35.6c",1,true))
+assert(u.average(oil.profitPerCraft,true):find("+71.2c",1,true))
+assert(u.average(nil,true)==u.dash and u.average(-0.5,true):find("-0.5c",1,true))
+oil=crafts(200)
+assert(oil.outputQuantity==400 and oil.materialCost==11600 and oil.netProfit==14240)
+assert(u.details.note.text:find("Batch exceeds budget") and u.list[1].cost==58)
 cmd("help")
 assert(game.WhatsTheProfitInfo:IsShown())
 cmd("credits")
