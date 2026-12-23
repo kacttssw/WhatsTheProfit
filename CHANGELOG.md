@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The main window now comes forward as a group when opened or clicked.
 - Grouped excluded recipes by reason with counts. The profession arrow
   now points down when closed and up while the menu is open.
 

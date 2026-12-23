@@ -121,6 +121,8 @@ local function create()
     local main=U.window("WhatsTheProfitWindow",600,500,"WhatsTheProfit")
     U.main=main
     U.list={}
+    -- Let the client raise the whole window when a child control is clicked.
+    main:SetToplevel(true)
     main:SetMovable(true)
     main:RegisterForDrag("LeftButton")
     main:SetScript("OnDragStart",main.StartMoving)
@@ -242,6 +244,7 @@ function U.open(query)
         U.offset=0
     end
     U.main:Show()
+    U.main:Raise()
     updateControls()
     U.refresh()
 end

@@ -43,6 +43,12 @@ Keep the existing character SavedVariables. Test out of combat first.
 
 ### Refinement checks for Forever 1.60.1 (71542), enUS
 
+- Open WhatsThisFor and WhatsTheProfit in both orders and overlap their
+  windows. Reopen WTP and check that its entire window comes forward.
+  With WTP behind another dialog, click its exposed title bar, search box
+  and recipe rows in separate trials. Check that no background text or
+  buttons appear above WTP and that clicks reach only the front window.
+  Verify dragging, recipe details, the profession menu and Settings.
 - Check the profession arrow points down when closed, up when open,
   then down after selection, a second click or Reset. Hover the summary
   and verify each exclusion reason appears once with its count and

@@ -18,6 +18,11 @@ for name in ("SetPoint SetFrameStrata EnableMouse SetClampedToScreen SetJustifyH
     methods[name]=function() end
 end
 function methods:SetSize(w,h) self.width,self.height=w,h end
+function methods:SetToplevel(enabled) self.toplevel=enabled end
+function methods:Raise()
+    assert(self.shown)
+    self.raises=(self.raises or 0)+1
+end
 function methods:GetWidth() return self.width end
 function methods:GetHeight() return self.height end
 function methods:SetHeight(n) self.height=n end
@@ -109,6 +114,7 @@ event("PLAYER_LOGIN")
 local u=W.UI
 cmd("")
 assert(u.visible() and u.empty.text:find("Discover"))
+assert(u.main.toplevel and u.main.raises==1)
 assert(select(2,u.exclusions())=="No excluded recipes.")
 assert(u.prof.text=="All professions v")
 u.prof:fire("OnClick")
@@ -237,12 +243,14 @@ cmd("credits")
 cmd("reset")
 cmd("")
 assert(not u.visible())
+local raises=u.main.raises
 combat=true
 game.WhatsTheProfit_Toggle()
-assert(not u.visible())
+assert(not u.visible() and u.main.raises==raises)
 combat=false
 game.Auctionator=nil
 game.WhatsTheProfit_Toggle()
 drain()
 assert(u.source.text:find("unavailable"))
+assert(u.main.raises==raises+1)
 print("PASS: window, filters, tool ownership, simulation, refresh, settings and combat")
