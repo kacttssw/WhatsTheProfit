@@ -62,7 +62,7 @@ function U.info(credits)
     if credits then
         info.text:SetText(U.gold.."Kacttus Software|r\n\nWhatsTheProfit for World of Warcraft: Forever\n\nProfession data from the game client.\nAuction prices provided by Auctionator.\n\nWorld of Warcraft belongs to Blizzard Entertainment.")
     else
-        info.text:SetText(U.gold.."What should I craft?|r\n\nOpen each profession once. Search by name, ID or item link. Click a column to sort and a recipe to simulate a batch.\n\nBudget applies to one craft. Tool purchases, supply and actual sales are not guaranteed. Check requirements and prices before buying.\n\n/wtp settings   •   /wtp reset   •   /wtp credits")
+        info.text:SetText(U.gold.."What should I craft?|r\n\nOpen each profession. Choose Learned, Unlearned [U] or All. Search by name, ID or item link. Click a column to sort or a recipe to simulate a batch.\n\nBudget applies to one craft. Estimates exclude recipe costs. Check requirements, prices and supply before buying. Sales are not guaranteed.\n\n/wtp settings   •   /wtp reset   •   /wtp credits")
     end
     info:Show()
 end

@@ -22,15 +22,18 @@ function U.resetPosition()
     W.options.x,W.options.y=nil,nil
     if U.main then position() end
 end
-local function updateProfessionTitle()
+local function updateMenuTitles()
     local book=W.Catalog.books[W.filters.profession]
-    local open=U.menu:IsShown()
-    -- The unrotated Forever atlas points down.
-    U.arrowTitle(U.prof,book and book.name or "All professions",true,open,open and " ^" or " v")
+    local function title(button,text)
+        local open=U.menu:IsShown() and U.menu.owner==button
+        U.arrowTitle(button,text,true,open,open and " ^" or " v")
+    end
+    title(U.prof,book and book.name or "All professions")
+    title(U.status,W.filters.status)
 end
 local function updateControls()
     local f=W.filters
-    updateProfessionTitle()
+    updateMenuTitles()
     U.positive:SetChecked(f.positive)
     U.incomplete:SetChecked(f.incomplete)
     if not U.search:HasFocus() then U.search:SetText(f.search) end
@@ -40,7 +43,19 @@ end
 function U.apply(reset)
     W.Settings.persist()
     updateControls()
-    if not A.stats then return end
+    local s=A.stats
+    if not s or s.status~=W.filters.status or s.profession~=W.filters.profession then
+        -- Never display a previous scope under the new menu selection.
+        U.list,U.offset,U.selected={},0,nil
+        U.drawRows()
+        U.drawDetails()
+        U.reset:Hide()
+        U.empty:SetText("")
+        U.source:SetText("")
+        if InCombatLockdown() then U.summary:SetText("Waiting for combat to end...")
+        else U.refresh() end
+        return
+    end
     local previous=U.list and U.list[U.offset+1]
     U.list=A.filter(W.filters)
     local selected=false
@@ -52,21 +67,44 @@ function U.apply(reset)
     if not selected then U.selected=nil end
     U.drawRows()
     U.drawDetails()
-    local s=A.stats
-    U.summary:SetText(string.format("%d shown  •  %d learned  •  %d incomplete  •  %d excluded (?)",
-        #U.list,s.learned,s.missing,#A.excluded))
+    local counts=s.status=="Learned" and s.learned.." learned" or
+        (s.status=="Unlearned" and s.unlearned.." unlearned" or s.learned.." learned / "..s.unlearned.." unlearned")
+    U.summary:SetText(string.format("%d shown  •  %s  •  %d incomplete  •  %d excluded (?)",
+        #U.list,counts,s.missing,#A.excluded))
     local market=W.Market.state
-    U.source:SetText(string.format("Auctionator: %s   •   AH Only   •   %s%% AH fee",market or "?",tostring(W.options.feeBps/100)))
+    local note=s.needsScan and "Open professions to update" or (s.status~="Learned" and "Recipe cost excluded" or "")
+    U.source:SetText(string.format("Auctionator: %s   •   AH Only   •   %s%% AH fee   %s",market or "?",tostring(W.options.feeBps/100),note))
     local msg
     if market=="unavailable" or market=="incompatible" then
         msg="Auctionator "..market.."\n\nEnable a compatible Auctionator build and reload."
     elseif not next(W.Catalog.books) then msg="Discover your recipes\n\nOpen each profession and wait for the catalog to update."
+    elseif s.needsScan then msg="Open each profession again to discover unlearned recipes."
+    elseif #A.rows==0 and #A.excluded>0 then msg="No usable recipes.\n\nHover over the summary below for exclusion reasons."
     elseif s.quotes==0 and #A.rows>0 then msg="No auction prices recorded.\n\nUpdate Auctionator and refresh estimates."
     elseif #U.list==0 then msg="No matching recipes.\n\nTry different filters or a higher budget." end
     U.empty:SetText(#U.list==0 and (msg or "") or "")
-    U.reset:SetShown(#U.list==0 and s.learned>0 and s.quotes>0)
+    U.reset:SetShown(#U.list==0 and next(W.Catalog.books)~=nil)
 end
 function U.visible() return U.main and U.main:IsShown() end
+local function scanStatus()
+    local stamp,reason=W.Market.lastFullScan()
+    local value=stamp and date("%Y-%m-%d %H:%M",stamp) or reason
+    return "Last full scan: "..value,reason
+end
+local function scanTip()
+    local status,reason=scanStatus()
+    local detail
+    if reason=="unavailable" then
+        detail="Full scan tracking is unavailable. Check Auctionator."
+    elseif reason=="unknown" then
+        detail="WTP has not recorded a completed scan for this realm and faction yet."
+    else
+        detail="Last completion recorded by WTP for this realm and faction, in local time."
+    end
+    return "Auctionator  ·  "..status,detail.."\n\n"..U.gold..
+        "Before each profit analysis, run a Full Scan in Auctionator at the Auction House.|r\n"..
+        "Wait for it to finish. Refresh only reloads stored prices. Individual quotes may still be old or missing."
+end
 function U.refresh()
     if not U.visible() or InCombatLockdown() then return end
     refreshToken=refreshToken+1
@@ -84,6 +122,8 @@ function U.refresh()
         end
         draw()
     end)
+    local status,reason=scanStatus()
+    U.scan:SetText((reason and U.warn or "|cffffffff")..status.."|r   •   "..U.gold.."Scan before each profit analysis.|r")
 end
 function U.schedule()
     if not U.visible() then return end
@@ -91,31 +131,51 @@ function U.schedule()
     local token=refreshToken
     C_Timer.After(.25,function() if token==refreshToken then U.refresh() end end)
 end
-local function professionMenu()
+local function showMenu(owner,options,selectOption)
     local menu=U.menu
-    if menu:IsShown() then menu:Hide() return end
-    local books={{name="All professions"}}
-    for _,book in pairs(W.Catalog.books) do books[#books+1]=book end
-    table.sort(books,function(a,b)
-        if not a.id or not b.id then return a.id==nil and b.id~=nil end
-        return a.name<b.name
-    end)
-    menu:SetHeight(10+#books*24)
-    for i,book in ipairs(books) do
+    if menu:IsShown() then
+        menu:Hide()
+        if menu.owner==owner then return end
+    end
+    menu.owner,menu.selectOption=owner,selectOption
+    menu:ClearAllPoints()
+    menu:SetPoint("TOPLEFT",owner,"BOTTOMLEFT",0,-1)
+    menu:SetHeight(10+#options*24)
+    for i,option in ipairs(options) do
         if not menu.buttons[i] then
             menu.buttons[i]=U.button(menu,5,5+(i-1)*24,190,24,"",function(self)
-                W.filters.profession=self.profession
+                menu.selectOption(self.value)
                 menu:Hide()
                 U.apply(true)
             end)
         end
         local b=menu.buttons[i]
-        b.profession=book.id
-        b:SetText(book.name..(book.count and "  ("..book.count..")" or ""))
+        b.value=option.id
+        b:SetText(option.name)
         b:Show()
     end
-    for i=#books+1,#menu.buttons do menu.buttons[i]:Hide() end
+    for i=#options+1,#menu.buttons do menu.buttons[i]:Hide() end
     menu:Show()
+end
+local function professionMenu()
+    local books={}
+    for _,book in pairs(W.Catalog.books) do
+        local count=W.filters.status=="Unlearned" and 0 or book.count
+        if W.filters.status~="Learned" then
+            count=book.unlearned and count+book.unlearned.count or "?"
+        end
+        books[#books+1]={id=book.id,name=book.name.."  ("..count..")"}
+    end
+    table.sort(books,function(a,b) return a.name<b.name end)
+    table.insert(books,1,{name="All professions"})
+    showMenu(U.prof,books,function(id) W.filters.profession=id end)
+end
+local function statusMenu()
+    local options={}
+    for _,status in ipairs({"Learned","Unlearned","All"}) do
+        options[#options+1]={id=status,name=status}
+    end
+    showMenu(U.status,options,function(status) W.filters.status=status end)
 end
 local function create()
     local main=U.window("WhatsTheProfitWindow",600,500,"WhatsTheProfit")
@@ -132,8 +192,8 @@ local function create()
         U.savePosition()
     end)
     U.icon(main,13,2,18):SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
-    U.search=U.edit(main,24,32,221,255)
-    U.hint=U.label(main,26,32,218,24,U.gray.."Search recipes...|r")
+    U.search=U.edit(main,24,32,184,255)
+    U.hint=U.label(main,26,32,180,24,U.gray.."Search recipes...|r")
     U.search:SetScript("OnEditFocusGained",function() U.hint:Hide() end)
     U.search:SetScript("OnEditFocusLost",function(self) U.hint:SetShown(self:GetText()=="") end)
     U.search:SetScript("OnTextChanged",function(self,user)
@@ -155,22 +215,24 @@ local function create()
     U.search:SetScript("OnReceiveDrag",drop)
     U.search:HookScript("OnMouseDown",drop)
     main:SetScript("OnReceiveDrag",drop)
-    U.prof=U.button(main,253,32,152,24,"All professions",professionMenu)
-    U.menu=U.place(CreateFrame("Frame",nil,main),main,253,57,200,40)
+    U.prof=U.button(main,216,32,152,24,"All professions",professionMenu)
+    U.status=U.button(main,373,32,112,24,"Learned",statusMenu)
+    U.tip(U.status,"Recipe status","[U] marks unlearned recipes. Profit and budget exclude the cost of learning a recipe.")
+    U.menu=U.place(CreateFrame("Frame",nil,main),main,216,57,200,40)
     U.menu.buttons={}
     U.menu:SetFrameStrata("FULLSCREEN_DIALOG")
     U.menu:EnableMouse(true)
     U.menu:Hide()
-    U.menu:SetScript("OnShow",updateProfessionTitle)
-    U.menu:SetScript("OnHide",updateProfessionTitle)
+    U.menu:SetScript("OnShow",updateMenuTitles)
+    U.menu:SetScript("OnHide",updateMenuTitles)
     local bg=U.menu:CreateTexture(nil,"BACKGROUND")
     bg:SetAllPoints()
     bg:SetColorTexture(.03,.025,.02,.99)
-    local refresh=U.button(main,411,32,75,24,"Refresh",function()
+    local refresh=U.button(main,501,442,80,23,"Refresh",function()
         W.Market.invalidate()
         U.refresh()
     end)
-    U.tip(refresh,"Refresh estimates","Reload prices from Auctionator. This does not scan the Auction House.")
+    U.tip(refresh,scanTip)
     U.button(main,490,32,65,24,"Settings",function() U.settings() end)
     U.button(main,557,32,25,24,"?",function() U.info(false) end)
     U.label(main,18,63,48,24,"Budget","GameFontNormalSmall")
@@ -221,11 +283,13 @@ local function create()
     U.reset=U.button(main,235,312,130,24,"Reset filters",resetFilters)
     U.reset:Hide()
     U.line(main,18,439,564)
-    U.summary=U.label(main,20,444,475,19,"","GameFontHighlightSmall")
-    U.summaryArea=U.place(CreateFrame("Frame",nil,main),main,20,444,475,19)
+    U.scan=U.label(main,20,441,475,16,"","GameFontHighlightSmall")
+    U.tip(U.place(CreateFrame("Frame",nil,main),main,20,441,475,16),scanTip)
+    U.summary=U.label(main,20,457,475,16,"","GameFontHighlightSmall")
+    U.summaryArea=U.place(CreateFrame("Frame",nil,main),main,20,457,475,16)
     U.tip(U.summaryArea,U.exclusions)
-    U.source=U.label(main,20,464,471,19,"","GameFontNormalSmall")
-    U.button(main,501,453,80,24,"Credits",function() U.info(true) end)
+    U.source=U.label(main,20,473,475,16,"","GameFontNormalSmall")
+    U.button(main,501,466,80,23,"Credits",function() U.info(true) end)
     main:SetScript("OnHide",function()
         U.menu:Hide()
         if U.details then U.details:Hide() end

@@ -2,6 +2,60 @@ local addon, W = ...
 local market = {revision=0, updates=0}
 W.Market = market
 local cache, api, subscribed = {}, nil, nil
+local scanBus
+
+local function marketKey()
+    local realm = GetRealmID and GetRealmID() or GetRealmName and GetRealmName()
+    local faction = UnitFactionGroup and UnitFactionGroup("player")
+    if realm and faction then
+        return table.concat({GetCurrentRegion and GetCurrentRegion() or "?", realm, faction}, "/")
+    end
+end
+
+function market.lastFullScan()
+    if not api or not scanBus then return nil, "unavailable" end
+    local key = marketKey()
+    if not key then return nil, "unavailable" end
+    local scans = W.options.fullScans
+    local stamp = type(scans) == "table" and scans[key]
+    if W.Fees.integer(stamp, 1, time()) then return stamp end
+    return nil, "unknown"
+end
+
+-- Auctionator 360's public DB callback also fires for individual searches.
+-- Its saved scan times mark attempts. Only these optional internal events
+-- identify successful Full Scan completions (replicate and summary modes).
+local function watchFullScans(root)
+    local bus = root.EventBus
+    if bus == scanBus then return end
+    scanBus = nil
+    if type(bus) ~= "table" or type(bus.Register) ~= "function" then return end
+    local names, accepted = {}, {}
+    for _, name in ipairs({"FullScan", "IncrementalScan"}) do
+        local module = root[name]
+        local events = type(module) == "table" and module.Events
+        local complete = type(events) == "table" and events.ScanComplete
+        if type(complete) == "string" and not accepted[complete] then
+            names[#names+1] = complete
+            accepted[complete] = true
+        end
+    end
+    if #names == 0 then return end
+    local listener = {}
+    function listener:ReceiveEvent(event)
+        if Auctionator ~= root or scanBus ~= bus or not accepted[event] then return end
+        local key = marketKey()
+        if not key then return end
+        if type(W.options.fullScans) ~= "table" then W.options.fullScans = {} end
+        W.options.fullScans[key] = time()
+        if subscribed ~= api then
+            market.invalidate()
+            if market.onUpdate then market.onUpdate() end
+        end
+    end
+    local ok, registered = pcall(bus.Register, bus, listener, names)
+    if ok and registered ~= false then scanBus = bus end
+end
 
 function market.invalidate()
     cache = {}
@@ -29,6 +83,7 @@ function market.connect()
         if ok and registered ~= false then subscribed = api end
     end
     market.state = subscribed == api and "connected" or "manual"
+    watchFullScans(root)
     return true
 end
 

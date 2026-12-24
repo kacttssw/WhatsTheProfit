@@ -79,7 +79,8 @@ function U.drawRows()
         if row then
             U.setIcon(line.icon,row.product)
             local warning=U.notice(row,row.result)~="" and U.warn.."! |r" or ""
-            line.name:SetText(warning..U.itemName(row.product,row.name))
+            local marker=row.recipe.unlearned and U.gold.."[U] |r" or ""
+            line.name:SetText(marker..warning..U.itemName(row.product,row.name))
             line.cost:SetText(U.money(row.cost))
             line.profit:SetText(U.money(row.profit,true))
             line.roi:SetText(U.percent(row.roi,true))

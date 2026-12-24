@@ -10,6 +10,8 @@ local reasons={
 }
 function U.exclusions()
     local entries=W.Analysis.excluded
+    local stats=W.Analysis.stats
+    if not stats or stats.status~=W.filters.status or stats.profession~=W.filters.profession then return end
     local groups,headings={},{}
     for _,entry in ipairs(entries) do
         local reason=reasons[entry.reason] or "Unsupported recipe"
@@ -24,7 +26,10 @@ function U.exclusions()
     local sections={}
     for _,reason in ipairs(headings) do
         local names=groups[reason]
-        sections[#sections+1]=U.gold..reason.." ("..#names..")|r\n  "..table.concat(names,"\n  ")
+        -- A profession may have hundreds of unavailable schematics.
+        local shown=math.min(8,#names)
+        local more=shown<#names and ("\n  +"..(#names-shown).." more") or ""
+        sections[#sections+1]=U.gold..reason.." ("..#names..")|r\n  "..table.concat(names,"\n  ",1,shown)..more
     end
     if #entries==0 then sections[1]="No excluded recipes." end
     return "Excluded recipes ("..#entries..")",table.concat(sections,"\n\n")
@@ -76,19 +81,20 @@ end
 function U.explain(row,column)
     if not row then return end
     local r=row.result
+    local learning=row.recipe.unlearned and "\nUnlearned. Recipe acquisition cost excluded." or ""
     if column=="cost" then
         local lines={}
         for _,v in ipairs(r.reagents) do
             lines[#lines+1]=(W.Analysis.items[v.itemID].name or v.itemID).." x"..v.quantity.."   "..U.money(v.total)
         end
-        return "Material cost",table.concat(lines,"\n").."\nAll inputs valued at auction prices."
+        return "Material cost",table.concat(lines,"\n").."\nAll inputs valued at auction prices."..learning
     elseif column=="profit" then
         return "Estimated operating profit","Gross  "..U.money(r.grossRevenue).."\nFee  "..U.money(r.auctionFee)..
-            "\nMaterials  "..U.money(r.materialCost).."\nProfit  "..U.money(r.netProfit,true).."\nAssumes a successful sale."
+            "\nMaterials  "..U.money(r.materialCost).."\nProfit  "..U.money(r.netProfit,true).."\nAssumes a successful sale."..learning
     elseif column=="roi" then
-        return "Return on investment","Operating profit divided by material cost.\nExcludes tool purchases.\n"..U.percent(r.roi)
+        return "Return on investment","Operating profit divided by material cost.\nExcludes tool purchases.\n"..U.percent(r.roi)..learning
     end
-    local lines={W.Catalog.books[row.recipe.professionID].name.." · Recipe "..row.id,
+    local lines={W.Catalog.books[row.recipe.professionID].name.." · Recipe "..row.id..learning,
         "Sale per unit  "..U.money(r.saleUnitPrice),"Output x"..r.outputQuantity}
     if row.required~="" then lines[#lines+1]="Requires "..row.required end
     for _,id in ipairs(r.missing or {}) do

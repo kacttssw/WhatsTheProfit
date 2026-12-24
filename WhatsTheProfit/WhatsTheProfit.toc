@@ -9,6 +9,7 @@
 Economy\Fees.lua
 Economy\Economy.lua
 Integrations\Auctionator.lua
+Data\RecipeItems.lua
 Data\RecipeCatalog.lua
 Data\Professions.lua
 Settings.lua

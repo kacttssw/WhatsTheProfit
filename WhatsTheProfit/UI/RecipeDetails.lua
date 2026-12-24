@@ -71,6 +71,23 @@ function U.anchorDetails()
     end
 end
 
+-- This reference price stays outside the analysis snapshot and batch math.
+local function showRecipePrice(recipe)
+    local bar=panel.recipePrice
+    bar:Hide()
+    local id=W.Catalog.teachingItem(recipe)
+    if not id or InCombatLockdown() then return end
+    local quote=W.Market.quote(id)
+    if not quote or quote.exact==false or A.item(id).bound then return end
+    bar.itemID=id
+    local days=quote.ageDays
+    local age=not days and "Age unknown" or (days==0 and "Today" or days.."d old")
+    if not days or days>W.options.maxAgeDays then age=U.warn..age.."|r" end
+    bar.label:SetText("Recipe price  ·  "..age)
+    bar.amount:SetText(U.money(quote.unitPrice))
+    bar:Show()
+end
+
 local function create()
     panel=CreateFrame("Frame",nil,U.main,"BasicFrameTemplateWithInset")
     panel:SetSize(320,500)
@@ -82,11 +99,19 @@ local function create()
         U.selected=nil
         if U.main:IsShown() then U.drawRows() end
     end)
-    panel.output=U.place(CreateFrame("Button",nil,panel),panel,16,32,288,40)
-    panel.icon=U.icon(panel.output,0,2,36)
-    panel.title=U.label(panel.output,44,0,244,21,"","GameFontNormal")
-    panel.prof=U.label(panel.output,44,21,244,17,"","GameFontHighlightSmall")
+    panel.output=U.place(CreateFrame("Button",nil,panel),panel,16,25,288,34)
+    panel.icon=U.icon(panel.output,0,1,32)
+    panel.title=U.label(panel.output,40,0,248,18,"","GameFontNormal")
+    panel.prof=U.label(panel.output,40,18,248,16,"","GameFontHighlightSmall")
     U.itemTip(panel.output,function() return panel.row.recipe.output.itemID,panel.row.product end)
+    local bar=U.place(CreateFrame("Frame",nil,panel),panel,16,59,288,18)
+    panel.recipePrice=bar
+    bar.label=U.label(bar,0,0,161,18,"","GameFontNormalSmall")
+    bar.amount=U.label(bar,162,0,126,18,"","GameFontHighlightSmall","RIGHT")
+    U.tip(bar,function()
+        local name=A.item(bar.itemID).name or "Recipe item"
+        return name.."  #"..bar.itemID,"Auctionator price for the item that teaches this recipe.\nFor reference only. Excluded from all calculations and filters."
+    end)
     U.label(panel,16,78,52,23,"Crafts")
     U.button(panel,71,78,24,23,"-",change(-1))
     panel.count=U.edit(panel,103,78,44,4)
@@ -152,7 +177,10 @@ function U.drawDetails()
     panel.result=r
     U.setIcon(panel.icon,row.product)
     panel.title:SetText(U.itemName(row.product,row.product.name or row.name))
-    panel.prof:SetText(book.name.." "..book.skill.."/"..(book.maxSkill or "?").."   ·   #"..row.id)
+    local profession=row.recipe.unlearned and U.gold.."Unlearned|r · "..book.name or
+        book.name.." "..book.skill.."/"..(book.maxSkill or "?")
+    panel.prof:SetText(profession.."   ·   #"..row.id)
+    showRecipePrice(row.recipe)
     if not panel.count:HasFocus() then panel.count:SetText(tostring(U.crafts)) end
     panel.units:SetText("Output  "..r.outputQuantity)
     renderMaterials()

@@ -58,7 +58,8 @@ function reader.request(manual)
         if expected ~= line.professionID then return finish(nil,"Profession changed.") end
         local book = {id=expected, name=line.professionName or tostring(expected),
             skill=line.skillLevel, maxSkill=line.maxSkillLevel, total=#ids,
-            learned={}, count=0, recipes={}, usable=0, skipped={}, skippedNames={}}
+            learned={}, count=0, recipes={}, usable=0, skipped={}, skippedNames={},
+            unlearned={count=0, recipes={}, skipped={}, skippedNames={}}}
         local seen, index, pending = {}, 1, false
         local function step()
             local current = context(api)
@@ -72,19 +73,26 @@ function reader.request(manual)
                 local info = query(api.GetRecipeInfo,id)
                 if type(info) ~= "table" or type(info.learned) ~= "boolean" then
                     pending = true
-                elseif info.learned then
-                    book.learned[id] = true
-                    book.count = book.count + 1
+                else
+                    local group = info.learned and book or book.unlearned
+                    if info.learned then book.learned[id] = true end
+                    group.count = group.count + 1
                     local schema = query(api.GetRecipeSchematic,id,false)
                     local requirements = query(api.GetRecipeRequirements,id)
                     local r, reason = W.Catalog.normalize(id,info.name,schema,requirements)
                     if r then
-                        book.recipes[id] = r
-                        book.usable = book.usable + 1
+                        group.recipes[id] = r
+                        if info.learned then
+                            book.usable = book.usable + 1
+                        else
+                            r.unlearned = true
+                            r.professionID = expected
+                        end
                     else
-                        book.skipped[id] = reason
-                        book.skippedNames[id] = info.name
-                        if reason == "pending" then pending = true end
+                        group.skipped[id] = reason
+                        group.skippedNames[id] = info.name
+                        -- An unavailable unlearned schematic must not block the learned book.
+                        if info.learned and reason == "pending" then pending = true end
                     end
                 end
             end
@@ -93,9 +101,6 @@ function reader.request(manual)
             if pending then
                 if attempt < 3 then return later(0.4,function() start(attempt+1) end) end
                 return finish(nil,"Incomplete data. Catalog unchanged. Clear filters and retry.")
-            end
-            if book.count == 0 and W.Catalog.books[expected] then
-                return finish(nil,"Catalog unchanged: no learned recipes reported.")
             end
             book.scannedAt = time()
             local ok, reason = W.Catalog.commit(book)

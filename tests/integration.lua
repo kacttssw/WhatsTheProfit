@@ -69,6 +69,12 @@ a.RegisterForDBUpdate=function(_,fn) callbacks[#callbacks+1]=fn end
 check("catalog","connected")
 check("catalog","connected")
 assert(#callbacks==1)
+assert(select(2,W.Market.lastFullScan())=="unavailable")
+game.Auctionator.FullScan={Events={ScanComplete="get_all_scan_complete"}}
+game.Auctionator.EventBus={Register=function() error("Unsupported event bus") end}
+check("catalog","connected")
+assert(select(2,W.Market.lastFullScan())=="unavailable")
+game.Auctionator.EventBus=nil
 a.GetAuctionPriceByItemLink=function() return 3000 end
 a.IsAuctionDataExactByItemLink=function() return false end
 local q=W.Market.quote(9187,"item:9187:1")
@@ -108,6 +114,8 @@ event("TRADE_SKILL_LIST_UPDATE")
 drain()
 check("catalog","IDs 197 learned 20 normalized 20")
 local original=W.Catalog.books[171]
+assert(original.unlearned.count==177 and original.unlearned.recipes[21].unlearned)
+assert(not original.recipes[21] and not original.unlearned.recipes[11467])
 local index=W.Catalog.byID
 output={}
 game.time=function() return 1001 end
@@ -177,6 +185,35 @@ check("top","Open a profession")
 game.WhatsTheProfitCharacterSettings=saved
 W=launch()
 assert(W.Catalog.byID[11467] and W.Catalog.byID[2038])
+assert(W.Catalog.books[165].unlearned.count==556)
+assert(W.Catalog.books[165].unlearned.recipes[2039].professionID==165)
+assert(not W.Catalog.byID[2039])
 check("catalog","IDs 594 learned 38")
 check("recipe 11467","output 9187")
+local function analyze(status,expected)
+    W.filters.status=status
+    local done=false
+    W.Analysis.refresh(function(state) assert(not state) done=true end)
+    drain()
+    assert(done and #W.Analysis.rows==expected)
+end
+analyze("All",791)
+assert(W.Analysis.stats.learned==58 and W.Analysis.stats.unlearned==733)
+analyze("Unlearned",733)
+assert(not W.Analysis.byID[11467] and W.Analysis.byID[2039].recipe.unlearned)
+analyze("Learned",58)
+assert(not W.Analysis.byID[2039] and W.Analysis.byID[11467])
+local listener
+game.GetRealmName=function() return "Test" end
+game.UnitFactionGroup=function() return "Horde" end
+game.Auctionator.EventBus={Register=function(_,target,names)
+    assert(#names==1 and names[1]=="get_all_scan_complete")
+    listener=target
+end}
+W.Market.connect()
+listener:ReceiveEvent("get_all_scan_complete")
+W=launch()
+assert(W.Market.lastFullScan()==1001)
+game.time=function() return 900 end
+assert(select(2,W.Market.lastFullScan())=="unknown")
 print("PASS: market, catalog, chat preview, event races and character persistence")

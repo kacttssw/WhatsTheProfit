@@ -57,16 +57,42 @@ function A.refresh(done)
         excluded[#excluded+1]={id=id,name=name or ("Recipe #"..id),reason=reason}
     end
     local waiting=false
-    local stats={learned=0,missing=0,skipped=0,bound=0,positive=0,quotes=0}
-    for _,book in pairs(catalog.books) do
-        stats.learned=stats.learned+book.count
-        for id,reason in pairs(book.skipped or {}) do
-            exclude(id,book.skippedNames and book.skippedNames[id],reason)
+    local stats={status=W.filters.status,profession=W.filters.profession,learned=0,unlearned=0,
+        missing=0,skipped=0,bound=0,positive=0,quotes=0}
+    local wanted,seen={},{}
+    local function addItem(id)
+        if not wanted[id] then wanted[id]=true ids[#ids+1]=id end
+    end
+    local function collect(group)
+        for id,reason in pairs(group.skipped) do
+            exclude(id,group.skippedNames and group.skippedNames[id],reason)
             stats.skipped=stats.skipped+1
         end
+        for id,recipe in pairs(group.recipes) do
+            if not seen[id] then
+                seen[id]=true
+                recipes[#recipes+1]=recipe
+                addItem(recipe.output.itemID)
+                for _,input in ipairs(recipe.reagents) do addItem(input.itemID) end
+            end
+        end
     end
-    for id in pairs(catalog.byItem) do ids[#ids+1]=id end
-    for _,recipe in pairs(source) do recipes[#recipes+1]=recipe end
+    for id,book in pairs(catalog.books) do
+        if not stats.profession or id==stats.profession then
+            if stats.status~="Unlearned" then
+                stats.learned=stats.learned+book.count
+                collect(book)
+            end
+            if stats.status~="Learned" then
+                if book.unlearned then
+                    stats.unlearned=stats.unlearned+book.unlearned.count
+                    collect(book.unlearned)
+                else
+                    stats.needsScan=true
+                end
+            end
+        end
+    end
     local stone=item(9149)
     local i,j=1,1
     A.busy=true
@@ -146,7 +172,7 @@ function A.filter(f)
     for _,row in ipairs(A.rows) do
         local matches=query=="" or row.id==id or row.recipe.output.itemID==id
             or row.key:find(query,1,true) or (row.product.name or ""):lower():find(query,1,true)
-        if matches and (not f.profession or f.profession==row.recipe.professionID)
+        if matches
             and (not f.budget or (not row.uncertain and W.Economy.withinBudget(row.result,f.budget)))
             and ((row.incomplete and f.incomplete) or
                 (not row.incomplete and (not f.positive or row.profit>0))) then

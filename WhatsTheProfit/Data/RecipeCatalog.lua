@@ -3,6 +3,14 @@ local catalog = {}
 W.Catalog = catalog
 local integer = W.Fees.integer
 
+-- The spell, output and item that teaches the spell have separate IDs.
+function catalog.teachingItem(recipe)
+    local entry = W.recipeItems and W.recipeItems[recipe.recipeID]
+    if entry and entry[1] == recipe.professionID and entry[2] == recipe.output.itemID then
+        return entry[3]
+    end
+end
+
 local function array(t)
     if type(t) ~= "table" then return false end
     local n = 0

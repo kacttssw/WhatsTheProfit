@@ -41,6 +41,60 @@ Keep the existing character SavedVariables. Test out of combat first.
    settings persistence after reload and behavior with Auctionator disabled.
    Record the UI scale, resolution, client build and any Lua errors.
 
+### Full scan checks for Forever 1.60.1 (71619), Auctionator 360
+
+Pending in-game validation. Record the build, locale, scan mode and UI scale.
+
+1. After `/reload`, open `/wtp`. Expect unknown until WTP first observes a
+   successful full scan. Check all three footer lines for clipping. Hover
+   over the scan time and Refresh to read the recommendation.
+2. Click Refresh and perform a normal single-item search. Neither should
+   start a full scan or advance the time. A failed attempt must also leave
+   the last completion unchanged.
+3. During a planned Auctionator Full Scan, wait for processing to complete.
+   Compare the footer with the local completion time. Check both replicate
+   and summary modes when available. Repeat with WTP closed, then reopen.
+4. Verify persistence after `/reload` on the same realm and faction. Check
+   that a different faction or realm has separate history. With Auctionator
+   disabled, expect unavailable. No auction transaction is needed.
+
+### Recipe price checks for Forever 1.60.1 (71619), Auctionator 360
+
+Pending in-game validation. Restart the client after the new TOC entry.
+Record the actual build, locale and Auctionator version.
+
+1. Open the profession, then choose All, clear Profitable only and enable
+   Show incomplete. Try Alchemy recipe 17187 (teaching item 12958, output
+   12360) or Leatherworking recipe 9064 (teaching item 7288, output 7280).
+2. If Auctionator has a quote for the teaching item, compare the Recipe
+   price line, age and tooltip ID with that item. Check for text clipping.
+   Switch between one and ten crafts. The recipe price should stay fixed.
+3. Select a recipe without a teaching item, such as 11467. Confirm that
+   the previous quote disappears. A missing price should not mark the
+   craft incomplete. Recheck after Refresh. No purchase or craft is needed.
+
+### Recipe discovery checks for Forever 1.60.1 (71619), Auctionator 360
+
+Pending in-game validation. Record the actual build, locale, Auctionator
+version and any Lua errors. No purchase or craft is needed.
+
+1. Reload the UI, open `/wtp` and click Reset. Expect Learned. Open each
+   profession with its native filters cleared and wait for the scan to finish.
+   Older catalogs should prompt for a new scan in Unlearned or All.
+2. Select one profession. Clear Profitable only, enable Show incomplete
+   and leave the budget blank. Compare Learned, Unlearned and All with the
+   profession window. Check the counts, [U] markers and excluded reasons.
+   Missing schematics should not prevent learned recipes from appearing.
+3. Choose an unlearned recipe. Compare output, yield, reagent IDs, quantities
+   and Auctionator prices with the client. Check profit at one and ten crafts.
+   Verify that the list keeps the one-craft result, the details say Unlearned
+   and the recipe purchase price is excluded. Check a missing price if available.
+4. Try search, sort, budget, profession changes and rapid status changes.
+   Inspect both menus, the summary, long names and Refresh above Credits.
+   Check Remember filters across `/reload`, then Reset to Learned.
+5. If a recipe is learned during normal play, reopen its profession. Verify
+   it moves from Unlearned to Learned and appears exactly once in All.
+
 ### Refinement checks for Forever 1.60.1 (71542), enUS
 
 - Open WhatsThisFor and WhatsTheProfit in both orders and overlap their

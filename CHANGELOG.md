@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Show the last recorded Auctionator Full Scan completion in the footer
+  and recommend a fresh scan before each profit analysis. Hover over
+  Refresh or the scan time for details.
+- Show the Auctionator price and quote age for matching recipe items in
+  details only. This reference price has no effect on estimates or filters.
+- Added Learned, Unlearned and All views for the character's professions.
+  Unlearned estimates exclude recipe acquisition costs. Reopen each
+  profession once to populate an older catalog.
+- Moved Refresh above Credits to keep the window compact.
+
 - The main window now comes forward as a group when opened or clicked.
 - Grouped excluded recipes by reason with counts. The profession arrow
   now points down when closed and up while the menu is open.
