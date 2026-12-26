@@ -135,6 +135,20 @@ test("tool purchase once and single craft budget", function()
     eq(E.evaluate(recipe,q).projectProfit,115422)
 end)
 
+test("unresolved requirements preserve profit but prevent a budget match", function()
+    local recipe,q=elixir()
+    recipe.requirementsUnknown=true
+    local r=E.evaluate(recipe,q,{crafts=3,budget=999999})
+    eq(r.netProfit,10200)
+    eq(r.unknownOwnership,true)
+    eq(r.requiredCapital,nil)
+    eq(r.singleCraftCapital,nil)
+    eq(r.projectProfit,nil)
+    eq(r.affordable,false)
+    eq(E.withinBudget(r,999999),false)
+    eq(E.withinBudget(r,nil),true)
+end)
+
 test("missing price is never zero", function()
     local recipe,q=elixir()
     q[8925]=nil

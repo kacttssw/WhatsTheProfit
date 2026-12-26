@@ -1,7 +1,17 @@
 # WhatsTheProfit changelog
 
-## Unreleased
+## 0.8.1
 
+- Open WhatsTheProfit from the Auction House or a movable minimap button.
+  Right-click either shortcut for settings. Both tooltips show scan status.
+- Add the hammer and coins logo to window titles and the addon list.
+
+- Hide abandoned professions after repeated roster checks. Clear a retired
+  profession filter and accept a fresh scan after relearning.
+- Include each identified missing tool once in capital and budget checks.
+  Keep operating profit separate and refresh ownership at the bank.
+- Refresh the scan timestamp on completion even without a separate price
+  update. Clarify the estimated batch fee in the details panel.
 - Show the last recorded Auctionator Full Scan completion in the footer
   and recommend a fresh scan before each profit analysis. Hover over
   Refresh or the scan time for details.
@@ -25,9 +35,6 @@
   settings, item tooltips and an expandable batch simulator for local testing.
 - Added Auctionator price and age queries, update notifications and a
   character catalog that scans open professions in batches.
-- Added a local integration preview with operating profit estimates in chat.
-
-- Separated the Forever diagnostic addon from the development runtime.
 - Added offline AH Only estimates, reusable tool purchases, batch simulations,
   a single-craft budget filter and configurable fee and price rounding.
 - Added regression tests for observed and hypothetical prices, incomplete

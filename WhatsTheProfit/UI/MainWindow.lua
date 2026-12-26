@@ -86,13 +86,13 @@ function U.apply(reset)
     U.reset:SetShown(#U.list==0 and next(W.Catalog.books)~=nil)
 end
 function U.visible() return U.main and U.main:IsShown() end
-local function scanStatus()
+function U.scanStatus()
     local stamp,reason=W.Market.lastFullScan()
     local value=stamp and date("%Y-%m-%d %H:%M",stamp) or reason
     return "Last full scan: "..value,reason
 end
 local function scanTip()
-    local status,reason=scanStatus()
+    local status,reason=U.scanStatus()
     local detail
     if reason=="unavailable" then
         detail="Full scan tracking is unavailable. Check Auctionator."
@@ -122,7 +122,7 @@ function U.refresh()
         end
         draw()
     end)
-    local status,reason=scanStatus()
+    local status,reason=U.scanStatus()
     U.scan:SetText((reason and U.warn or "|cffffffff")..status.."|r   •   "..U.gold.."Scan before each profit analysis.|r")
 end
 function U.schedule()
@@ -191,7 +191,6 @@ local function create()
         U.anchorDetails()
         U.savePosition()
     end)
-    U.icon(main,13,2,18):SetTexture("Interface\\Icons\\INV_Misc_Coin_01")
     U.search=U.edit(main,24,32,184,255)
     U.hint=U.label(main,26,32,180,24,U.gray.."Search recipes...|r")
     U.search:SetScript("OnEditFocusGained",function() U.hint:Hide() end)
@@ -241,7 +240,7 @@ local function create()
     U.tip(U.budget,function(self)
         local amount=U.amount(self:GetText():gsub(",","."))
         local value=amount and U.money(amount) or (amount==false and "Invalid amount" or "No limit")
-        return "Investment budget  ·  "..value,"Enter gold for one craft, up to four decimal places. Leave blank for no limit. A limit excludes unverified tool requirements."
+        return "Investment budget  ·  "..value,"Enter gold for one craft plus any new tools, counted once. Use up to four decimal places. Leave blank for no limit. Unknown capital cannot match. Recipe prices are excluded."
     end)
     U.budget:HookScript("OnEditFocusLost",function(self)
         local amount=U.amount(self:GetText():gsub(",","."))

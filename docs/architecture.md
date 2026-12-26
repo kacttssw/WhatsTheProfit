@@ -19,8 +19,13 @@ same namespace. Lua 5.1 is the compatibility baseline for offline checks.
    Missing inputs, ambiguous slots and unknown yields never imply free inputs.
    Each per-character book retains skipped IDs with a reason. A scan that
    loses previously learned IDs or usable recipes cannot replace the book.
-   Intentional unlearning and profession replacement need reconciliation
-   before release. The catalog resets on build, locale or schema changes.
+   On login, world entry, skill changes and combat exit, check ownership
+   through GetProfessions and GetProfessionInfo, including sparse slots.
+   Two matching absence checks three seconds apart retire a book. Failed
+   reads and changes between checks leave it active. The inactive book stays
+   in character storage until a new complete scan replaces it. Its recipes
+   and filter are removed from the active view. A build, locale or schema
+   change resets the catalog.
 2. Integrations/Auctionator.lua reads v1 prices and age in days. The update
    callback invalidates the session cache. A positive quote expires after
    five minutes even without an event. Missing quotes are retried on demand.
@@ -35,7 +40,11 @@ same namespace. Lua 5.1 is the compatibility baseline for offline checks.
    completed snapshots. Confirmed pickup-bound and quest outputs are
    excluded when binding data is available. The list reuses estimates
    for searches, budgets, profit filters and sorts. Learning costs are
-   excluded. ID-level prices do not distinguish variants.
+   excluded. ID-level prices do not distinguish variants. Resolve tool
+   requirements per pass from client item IDs, the known Philosopher's
+   Stone or a matching item name. Bank-inclusive ownership is independent
+   of readiness. Missing tools with an eligible binding use Auctionator
+   quotes, once per item. Unresolved requirements block active budgets.
 5. The UI is created on demand. Twelve recycled rows share a scroll offset.
    Recipe selection uses IDs. Three reusable material rows scroll separately.
    Changing the number of crafts only reevaluates the selected recipe.

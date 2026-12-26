@@ -2,18 +2,39 @@
 
 Kacttus Software's crafting investment analyzer for World of Warcraft: Forever.
 
-The development runtime includes an AH Only economics engine, an Auctionator
-v1 adapter, a character recipe catalog and a compact opportunity window.
-Build a local test ZIP with `python tools/package_ui.py`. Use the
+Compare crafting costs, estimated profit and ROI for learned and unlearned
+recipes using Auctionator prices. Use the
 [calculation guide](docs/calculations.md) for a worked example.
 
-## Using the test window
+## Installation
 
-Enable Auctionator and open each of your professions once. Use `/wtp` to
-toggle the window. Click a column to sort and select a row for the batch
+Install Auctionator for Forever. Extract the player ZIP into
+`_forever_/Interface/AddOns/` and check that the resulting path ends in
+`WhatsTheProfit/WhatsTheProfit.toc`. Enable both addons before logging in.
+
+## Using WhatsTheProfit
+
+Enable Auctionator and open each of your professions once. Left-click the
+minimap hammer or type `/wtp` to toggle the window. Right-click for settings
+or drag to reposition. Use `/wtp settings` and **Show minimap button** to
+restore a hidden button. The **WhatsTheProfit** button on the Auction House
+window uses the same left and right clicks, even if you hide the minimap
+button. Neither shortcut starts a scan.
+
+Click a column to sort and select a row for the batch
 simulator. Filter by profession or enter a budget in gold. The coin button
 copies your current balance. Clear Profitable only to see losses. Enable
 Show incomplete for missing quotes.
+
+**Budget** covers one craft plus one purchase of each missing reusable
+tool with a verified auction price. Tools already counted in bags or the
+bank require no new investment. Hover over the requirements in details to
+review the batch capital. Unknown tool costs block a budget match, even
+when the operating profit is known. Check station access and whether you
+need to retrieve a banked tool before crafting.
+
+If you change professions, open the new profession to scan its recipes.
+WTP hides abandoned professions after two matching ownership checks.
 
 **Run a Full Scan in Auctionator before each profit analysis.** Wait for it
 to finish at the Auction House. The footer records the last completion WTP
@@ -57,7 +78,13 @@ Forever checks only. It shares the install folder name with the product.
 Use a single package at a time. The preview builder combines the runtime
 and diagnostic commands into a test-only package.
 
-## Approved MVP
+## License
+
+WhatsTheProfit is licensed under [GPL-3.0-only](LICENSE). The teaching item
+index preserves the MIT notice from What's Training? by Sveng. See the
+[distribution notice](WhatsTheProfit/LICENSE.txt).
+
+## Project scope
 
 Use recipes reported for the current character's professions and Auctionator
 prices in AH Only mode. Default to learned recipes and allow comparisons with

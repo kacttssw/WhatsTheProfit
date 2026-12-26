@@ -1,6 +1,7 @@
 local _, W = ...
 local U={offset=0,crafts=1,materialOffset=0}
 W.UI=U
+U.logo="Interface\\AddOns\\WhatsTheProfit\\Logo.tga"
 U.gold="|cffffd36b"
 U.gray="|cffaaaaaa"
 U.warn="|cffffcc33"
@@ -96,6 +97,7 @@ function U.window(name,w,h,title)
     frame:EnableMouse(true)
     frame:SetClampedToScreen(true)
     frame:Hide()
+    U.place(frame:CreateTexture(nil,"ARTWORK"),frame,13,2,18,18):SetTexture(U.logo)
     U.label(frame,24,1,w-48,20,title,"GameFontNormal","CENTER")
     table.insert(UISpecialFrames,name)
     return frame

@@ -139,11 +139,12 @@ local function create()
     U.tip(pair("unitCost",211,"Cost per unit"),"Average material cost","Material cost divided by total output. Decimal values are in copper.")
     panel.requires=U.label(panel,16,229,288,18,"","GameFontHighlightSmall")
     local requirements=U.place(CreateFrame("Frame",nil,panel),panel,16,229,288,18)
-    U.tip(requirements,function() return U.explain(panel.row) end)
+    U.tip(requirements,function() return U.explain(panel.row,nil,panel.result) end)
     U.line(panel,16,248,288)
     pair("saleUnitPrice",250,"Unit sale price")
     pair("grossRevenue",268,"Gross revenue")
-    pair("auctionFee",286,"AH fee")
+    U.tip(pair("auctionFee",286,"Estimated AH fee"),"Estimated AH fee",
+        "Rounded up once on the whole batch. Separate sales may round differently. Deposits are excluded.")
     pair("netRevenue",304,"Net revenue")
     U.fill(panel,12,324,296,42,.16,.13,.06,.85)
     panel.heading=U.label(panel,16,325,288,16,"","GameFontNormalSmall","CENTER")
@@ -161,7 +162,7 @@ local function create()
     panel.note=U.label(panel,16,446,288,40,"","GameFontHighlightSmall")
     panel.note:SetWordWrap(true)
     U.tip(U.place(CreateFrame("Frame",nil,panel),panel,16,446,288,40),function()
-        return U.explain(panel.row)
+        return U.explain(panel.row,nil,panel.result)
     end)
 end
 
@@ -193,8 +194,14 @@ function U.drawDetails()
     panel.heading:SetText(U.crafts==1 and "Estimated profit · 1 craft" or
         ("Estimated batch profit · "..U.crafts.." crafts"))
     panel.profit:SetText(U.money(r.netProfit,true))
-    panel.requires:SetText(row.required~="" and ("Requires: "..row.required) or
-        (row.uncertain and "Requirements unknown" or ("Output per craft: "..row.recipe.output.minQuantity)))
+    if r.toolInvestment and r.toolInvestment>0 then
+        panel.requires:SetText("Tools (once) "..U.money(r.toolInvestment).."   Capital "..U.money(r.requiredCapital))
+    elseif #r.tools>0 and not r.toolInvestment then
+        panel.requires:SetText(U.warn.."Tool cost unknown. Check requirements.|r")
+    else
+        panel.requires:SetText(row.required~="" and ("Requires: "..row.required) or
+            (row.uncertain and "Requirements unknown" or ("Output per craft: "..row.recipe.output.minQuantity)))
+    end
     local notice=U.notice(row,r)
     local oldest=0
     local function age(id)
@@ -203,12 +210,13 @@ function U.drawDetails()
     end
     age(row.recipe.output.itemID)
     for _,v in ipairs(r.reagents) do age(v.itemID) end
+    for _,tool in ipairs(r.tools) do if tool.owned==false then age(tool.itemID) end end
     local ageText=next(r.unknownAge) and "Some price ages unknown" or
         (oldest==0 and "Prices observed today" or ("Oldest price: "..oldest.."d"))
     local line=notice~="" and U.warn..notice.."|r" or ageText
     if overflow then line=U.warn.."Batch too large. Reset to one craft.|r" end
     if U.crafts>1 then line=line.."\nConstant prices assumed." end
-    if W.filters.budget and r.materialCost and r.materialCost>W.filters.budget then
+    if W.filters.budget and r.requiredCapital and r.requiredCapital>W.filters.budget then
         line=U.warn.."Batch exceeds budget.|r\n"..line
     end
     panel.note:SetText(line)

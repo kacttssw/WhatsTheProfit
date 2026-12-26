@@ -71,6 +71,7 @@ function U.notice(row,r)
     local flags={}
     if #r.missing>0 then flags[#flags+1]="Missing price" end
     if row.uncertain then flags[#flags+1]="Check requirements" end
+    if r.toolInvestment and r.toolInvestment>0 then flags[#flags+1]="Tool purchase" end
     if W.options.warnings then
         if next(r.stale) then flags[#flags+1]="Old prices" end
         if next(r.unknownAge) then flags[#flags+1]="Age unknown" end
@@ -78,9 +79,9 @@ function U.notice(row,r)
     end
     return table.concat(flags," · ")
 end
-function U.explain(row,column)
+function U.explain(row,column,result)
     if not row then return end
-    local r=row.result
+    local r=result or row.result
     local learning=row.recipe.unlearned and "\nUnlearned. Recipe acquisition cost excluded." or ""
     if column=="cost" then
         local lines={}
@@ -97,6 +98,15 @@ function U.explain(row,column)
     local lines={W.Catalog.books[row.recipe.professionID].name.." · Recipe "..row.id..learning,
         "Sale per unit  "..U.money(r.saleUnitPrice),"Output x"..r.outputQuantity}
     if row.required~="" then lines[#lines+1]="Requires "..row.required end
+    for _,tool in ipairs(r.tools) do
+        if tool.owned==false then
+            lines[#lines+1]="Buy once  "..(W.Analysis.items[tool.itemID].name or tool.itemID).."  "..U.money(tool.cost)
+        end
+    end
+    if #r.tools>0 or row.uncertain then
+        lines[#lines+1]="Required capital ("..r.crafts..(r.crafts==1 and " craft" or " crafts")..")  "..U.money(r.requiredCapital)
+        lines[#lines+1]="Tool purchases are excluded from operating profit."
+    end
     for _,id in ipairs(r.missing or {}) do
         lines[#lines+1]=U.warn.."Missing quote: "..(W.Analysis.items[id].name or id).."|r"
     end

@@ -2,6 +2,7 @@ local _, W = ...
 local catalog = {}
 W.Catalog = catalog
 local integer = W.Fees.integer
+local savedBooks
 
 -- The spell, output and item that teaches the spell have separate IDs.
 function catalog.teachingItem(recipe)
@@ -46,7 +47,10 @@ function catalog.normalize(id, name, schema, requirements)
         requirements={}, requirementsUnknown=not array(requirements)}
     if not r.requirementsUnknown then
         for _, req in ipairs(requirements) do
-            r.requirements[#r.requirements+1] = {name=req.name or "?",type=req.type}
+            r.requirements[#r.requirements+1] = {
+                name=type(req.name)=="string" and req.name~="" and req.name or "?",
+                type=req.type, itemID=integer(req.itemID,1) and req.itemID or nil
+            }
         end
     end
     return r
@@ -76,8 +80,27 @@ function catalog.load(settings, build, locale)
         db = {schema=1, build=build, locale=locale, books={}}
         settings.catalog = db
     end
-    catalog.books = db.books
+    savedBooks = db.books
+    catalog.books = {}
+    for id, book in pairs(savedBooks) do
+        if not book.inactive then catalog.books[id] = book end
+    end
     rebuild()
+end
+
+-- Preserve the last scan on disk, but never present an abandoned profession
+-- as active. A fresh complete scan may replace it even at a lower rank.
+function catalog.retire(missing)
+    local changed = false
+    for id, old in pairs(missing) do
+        if catalog.books[id] == old then
+            old.inactive = true
+            catalog.books[id] = nil
+            changed = true
+        end
+    end
+    if changed then rebuild() end
+    return changed
 end
 
 -- Compare plain catalog data, including changes that leave counts unchanged.
@@ -98,6 +121,9 @@ end
 function catalog.commit(book)
     local old = catalog.books[book.id]
     if old then
+        if old.unlearned and book.total < old.total then
+            return false, "partial profession list"
+        end
         for id in pairs(old.learned) do
             if not book.learned[id] then return false, "previously learned recipes missing" end
         end
@@ -114,6 +140,7 @@ function catalog.commit(book)
             return true
         end
     end
+    savedBooks[book.id] = book
     catalog.books[book.id] = book
     rebuild()
     return true

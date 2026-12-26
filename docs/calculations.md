@@ -46,6 +46,9 @@ local fits = WTP.Economy.withinBudget(result, 500000)
   Buy each missing tool once. Owned tools require no new investment.
   Unknown ownership or missing purchase prices leave capital and project
   profit unknown. Project profit subtracts investment from operating profit.
+  An unknown requirement also blocks capital. The window still shows a
+  known operating profit with a warning. Show incomplete controls rows
+  where the operating profit itself cannot be calculated.
 - Required capital includes all batch materials and new tools. An options
   budget sets affordable for that batch. The list filter withinBudget
   compares one craft plus new tools, even for a batch estimate. Nil or

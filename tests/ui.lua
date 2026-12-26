@@ -18,6 +18,9 @@ for name in ("SetPoint SetFrameStrata EnableMouse SetClampedToScreen SetJustifyH
     methods[name]=function() end
 end
 function methods:SetSize(w,h) self.width,self.height=w,h end
+function methods:RegisterForClicks(...) self.clicks={...} end
+function methods:SetHighlightTexture(id) self.highlight=id end
+function methods:SetPoint(...) self.point={...} end
 function methods:SetToplevel(enabled) self.toplevel=enabled end
 function methods:Raise()
     assert(self.shown)
@@ -30,6 +33,10 @@ function methods:SetScale(n) self.scale=n end
 function methods:GetScale() return self.scale or 1 end
 function methods:GetLeft() return 500 end
 function methods:GetTop() return 550 end
+function methods:GetRight() return 840 end
+function methods:GetEffectiveScale() return 1 end
+function methods:GetParent() return self.parent end
+function methods:SetParent(parent) self.parent=parent end
 function methods:CreateTexture() return widget("Texture",nil,self) end
 function methods:CreateFontString() return widget("FontString",nil,self) end
 function methods:GetChildren() return unpack(self.children) end
@@ -49,7 +56,11 @@ function methods:Hide() if self.shown then self.shown=false self:fire("OnHide") 
 function methods:Show() if not self.shown then self.shown=true self:fire("OnShow") end end
 function methods:SetShown(s) if s then self:Show() else self:Hide() end end
 function methods:SetText(t) self.text=t end
-function methods:AddLine(t) self.lastLine=t end
+function methods:AddLine(t)
+    self.lastLine=t
+    self.lines=self.lines or {}
+    table.insert(self.lines,t)
+end
 function methods:SetAtlas(t) self.atlas=t end
 function methods:SetRotation(n) self.rotation=n end
 function methods:GetText() return self.text end
@@ -76,6 +87,11 @@ local combat,callback,owned=false,nil,true
 game._G,game.SlashCmdList,game.UISpecialFrames=game,{},{}
 game.CreateFrame=widget
 game.UIParent=widget("Frame")
+game.Minimap=widget("Frame")
+game.Minimap:SetSize(140,140)
+game.Minimap.GetCenter=function() return 400,300 end
+game.Minimap.GetEffectiveScale=function() return 2 end
+game.GetCursorPosition=function() return 800,750 end
 game.GameTooltip=widget("Frame")
 game.UIParent:SetSize(1024,768)
 game.GetBuildInfo=function() return "1.60.1","71542" end
@@ -128,7 +144,32 @@ end
 local function cmd(q) game.SlashCmdList.WHATSTHEPROFIT(q) drain() end
 event("PLAYER_LOGIN")
 local u=W.UI
-cmd("")
+local mini=u.minimap
+assert(mini:IsShown() and mini.clicks[2]=="RightButtonUp")
+mini:fire("OnEnter")
+assert(game.GameTooltip.text=="WhatsTheProfit" and game.GameTooltip.lastLine:find("Drag"))
+local lines=game.GameTooltip.lines
+assert(lines[1]:find("Last full scan") and lines[2]:find("Full Scan") and lines[3]==" ")
+assert(lines[4]=="Left-click to toggle." and lines[5]=="Right-click for settings.")
+mini:fire("OnLeave")
+mini:fire("OnDragStart")
+mini:fire("OnUpdate")
+mini:fire("OnDragStop")
+assert(not mini.scripts.OnUpdate and math.abs(mini.point[4])<0.001 and mini.point[5]==75)
+mini:fire("OnClick","RightButton")
+local options=game.WhatsTheProfitOptions
+assert(options:IsShown() and options.minimap:GetChecked() and not u.visible())
+options.minimap:SetChecked(false)
+click(options,"Save")
+W.Settings.load()
+u.updateMinimap()
+assert(not mini:IsShown() and W.options.minimapAngle==math.pi/2)
+u.settings()
+click(options,"Defaults")
+click(options,"Save")
+assert(mini:IsShown())
+mini:fire("OnClick","LeftButton")
+drain()
 assert(u.visible() and u.empty.text:find("Discover"))
 assert(u.status.text=="Learned v")
 assert(u.main.toplevel and u.main.raises==1)
@@ -160,6 +201,11 @@ game.GetRealmID=function() return 8 end
 assert(not W.Market.lastFullScan())
 game.GetRealmID=function() return 7 end
 assert(W.Market.lastFullScan()==1000)
+-- Completion must refresh the footer even without a public callback.
+scanListener:ReceiveEvent("full_incremental_scan_complete")
+drain()
+assert(u.scan.text:find("1970-01-01 00:20",1,true))
+game.time=function() return 1300 end
 assert(select(2,u.exclusions())=="No excluded recipes.")
 assert(u.prof.text=="All professions v")
 u.prof:fire("OnClick")
@@ -404,6 +450,108 @@ event("PLAYER_REGEN_ENABLED")
 assert(W.Analysis.stats.status=="Unlearned" and W.Analysis.byID[506])
 click(u.main,"Reset")
 print("PASS: recipe discovery, status filters, missing data, batch estimates and learning transitions")
+
+-- A roster can contain gaps, incomplete lookups or momentary losses.
+u.prof:fire("OnClick")
+click(u.menu,"Leatherworking  (2)")
+cmd("9064")
+cell:fire("OnClick")
+assert(u.details:IsShown() and W.filters.profession==165)
+game.GetProfessionInfo=function(index)
+    if index==7 then return "Alchemy",nil,300,300,nil,nil,171 end
+    if index==1 then return "Leatherworking",nil,250,300,nil,nil,165 end
+    if index==2 then return "Mining",nil,1,75,nil,nil,186 end
+    error("not loaded")
+end
+local calls=0
+game.GetProfessions=function()
+    calls=calls+1
+    if calls==1 then return nil,nil,nil,nil,nil,nil,7 end
+    return 1,nil,nil,nil,nil,nil,7
+end
+event("SKILL_LINES_CHANGED")
+assert(calls==2 and W.Catalog.books[165] and W.Catalog.books[171])
+game.GetProfessions=function() return 99,nil,nil,nil,nil,nil,7 end
+event("SKILL_LINES_CHANGED")
+assert(W.Catalog.books[165] and u.details:IsShown())
+game.GetProfessions=function() return 2,nil,nil,nil,nil,nil,7 end
+combat=true
+event("SKILL_LINES_CHANGED")
+assert(W.Catalog.books[165])
+combat=false
+event("PLAYER_REGEN_ENABLED")
+assert(not W.Catalog.books[165] and W.Catalog.books[171] and not W.Catalog.byID[9064])
+assert(not W.filters.profession and not game.WhatsTheProfitCharacterSettings.filters.profession)
+assert(not u.details:IsShown() and not u.selected and u.prof.text=="All professions")
+W.Catalog.load(game.WhatsTheProfitCharacterSettings,"71542","enUS")
+assert(not W.Catalog.books[165] and W.Catalog.books[171])
+game.GetProfessions=function() return 1,nil,nil,nil,nil,nil,7 end
+learned=false
+event("TRADE_SKILL_SHOW")
+event("TRADE_SKILL_CLOSE")
+assert(W.Catalog.books[165].count==1 and not W.Catalog.byID[9064])
+assert(W.Catalog.books[165].unlearned.recipes[9064])
+print("PASS: profession replacement, transient roster errors, saved filters and relearning")
+
+-- Item 700 is reusable, two references still require a single purchase.
+local toolCount,toolPrice,toolBind=0,5000,0
+local baseInfo=game.C_Item.GetItemInfo
+game.C_Item.GetItemInfo=function(id)
+    if id==700 then return "Hammer","item:700",1,0,0,"","",1,"",123,0,0,0,toolBind end
+    return baseInfo(id)
+end
+game.C_Item.GetItemInfoInstant=function(name) if name=="Hammer" then return 700 end end
+game.C_Item.GetItemCount=function(id,bank)
+    if id==700 and bank then return toolCount end
+    return 0
+end
+local basePrice=auction.GetAuctionPriceByItemID
+auction.GetAuctionPriceByItemID=function(caller,id)
+    if id==700 then return toolPrice end
+    return basePrice(caller,id)
+end
+game.C_TradeSkillUI.GetRecipeRequirements=function(id)
+    if id==501 then return {{name="Hammer",type=1,itemID=700},{name="Hammer",type=1},{name="Forge",type=0}} end
+    return {}
+end
+event("TRADE_SKILL_SHOW")
+event("TRADE_SKILL_CLOSE")
+cmd("501")
+local function budget(text)
+    u.budget:SetText(text)
+    u.budget:ClearFocus()
+end
+local initialProfit=u.list[1].profit
+assert(W.Catalog.byID[501].tools==nil and #u.list[1].result.tools==1)
+budget("0.5047")
+assert(#u.list==0)
+budget("0.5048")
+assert(#u.list==1 and u.list[1].result.requiredCapital==5048)
+cell:fire("OnClick")
+local batch=crafts(10)
+assert(batch.toolInvestment==5000 and batch.requiredCapital==5480 and batch.materialCost==480)
+assert(u.details.note.text:find("Batch exceeds budget") and u.details.requires.text:find("5000c"))
+assert(select(2,u.explain(u.list[1],nil,batch)):find("5480c"))
+assert(batch.projectProfit==batch.netProfit-5000 and u.list[1].profit==initialProfit)
+toolPrice=nil
+callback()
+drain()
+assert(#u.list==0)
+budget("")
+assert(u.list[1].profit==initialProfit and not u.list[1].result.requiredCapital)
+budget("0.0048")
+toolCount=1
+event("BANKFRAME_OPENED")
+assert(#u.list==1 and u.list[1].result.toolInvestment==0 and u.list[1].profit==initialProfit)
+toolCount=nil
+event("PLAYERBANKSLOTS_CHANGED")
+assert(#u.list==0)
+toolCount,toolPrice,toolBind=0,5000,1
+budget("100")
+event("BANKFRAME_CLOSED")
+assert(#u.list==0 and W.Analysis.byID[501].uncertain)
+click(u.main,"Reset")
+print("PASS: one-time tool investment, banked tools, unknown ownership and batch capital")
 cmd("help")
 assert(game.WhatsTheProfitInfo:IsShown())
 cmd("credits")
@@ -414,10 +562,14 @@ local raises=u.main.raises
 scanListener:ReceiveEvent("full_incremental_scan_complete")
 callback()
 drain()
-assert(not u.visible() and W.Market.lastFullScan()==1200 and registrations==1)
+assert(not u.visible() and W.Market.lastFullScan()==1300 and registrations==1)
 W.Settings.load()
-assert(W.Market.lastFullScan()==1200)
+assert(W.Market.lastFullScan()==1300)
 combat=true
+mini:fire("OnClick","LeftButton")
+mini:fire("OnClick","RightButton")
+mini:fire("OnDragStart")
+assert(not mini.scripts.OnUpdate and not options:IsShown())
 game.WhatsTheProfit_Toggle()
 assert(not u.visible() and u.main.raises==raises)
 combat=false
@@ -428,4 +580,46 @@ assert(u.source.text:find("unavailable"))
 assert(u.scan.text:find("unavailable"))
 print("PASS: full scan timestamps, partial updates, realm and faction separation, footer and Refresh tip")
 assert(u.main.raises==raises+1)
+mini:fire("OnClick","LeftButton")
+assert(not u.visible())
+print("PASS: minimap clicks, tooltip, scaled drag, saved preferences and combat")
+event("AUCTION_HOUSE_SHOW")
+assert(not u.auctionButton)
+game.AuctionFrame=widget("Frame")
+combat=true
+event("AUCTION_HOUSE_SHOW")
+assert(not u.auctionButton)
+combat=false
+event("PLAYER_REGEN_ENABLED")
+local ah=u.auctionButton
+assert(ah.parent==game.AuctionFrame and ah.point[1]=="BOTTOMRIGHT")
+assert(ah.text:find(u.logo,1,true) and ah.text:find("WhatsTheProfit"))
+event("AUCTION_HOUSE_SHOW")
+assert(u.auctionButton==ah and #game.AuctionFrame.children==1)
+game.GameTooltip.lines={}
+ah:fire("OnEnter")
+assert(game.GameTooltip.lines[1]==u.scanStatus() and game.GameTooltip.lastLine=="Right-click for settings.")
+ah:fire("OnLeave")
+ah:fire("OnClick","RightButton")
+assert(options:IsShown() and not u.visible())
+click(options,"Cancel")
+ah:fire("OnClick","LeftButton")
+drain()
+assert(u.visible())
+ah:fire("OnClick","LeftButton")
+assert(not u.visible())
+combat=true
+ah:fire("OnClick","RightButton")
+ah:fire("OnClick","LeftButton")
+assert(not options:IsShown() and not u.visible())
+combat=false
+game.AuctionFrame:Hide()
+game.AuctionHouseFrame=widget("Frame")
+game.AuctionHouseFrame.GetTop=function() return 760 end
+event("AUCTION_HOUSE_SHOW")
+assert(ah.parent==game.AuctionHouseFrame and ah.point[1]=="TOPLEFT")
+game.AuctionHouseFrame.GetRight=function() return 990 end
+event("UI_SCALE_CHANGED")
+assert(ah.point[1]=="TOPRIGHT" and ah.point[3]=="BOTTOMRIGHT")
+print("PASS: auction shortcut, both frame names, repeated opens, placement, tooltip and combat")
 print("PASS: window, filters, tool ownership, simulation, refresh, settings and combat")

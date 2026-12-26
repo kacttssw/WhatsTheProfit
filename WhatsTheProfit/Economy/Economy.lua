@@ -68,6 +68,10 @@ function economy.evaluate(recipe, quotes, options)
         reagents={}, tools={}, missing={}, stale={}, unknownAge={}
     }
     local materials, investment = 0, 0
+    if recipe.requirementsUnknown then
+        investment = nil
+        result.unknownOwnership = true
+    end
     local seen = {}
     for i, row in ipairs(recipe.reagents) do
         local id = row.itemID

@@ -19,6 +19,7 @@ entries["Probe.lua"] = (probe / "Probe.lua").read_bytes()
 entries["Core.lua"] = (probe / "Core.lua").read_bytes()
 entries["Preview.lua"] = (root / "diagnostics" / "Preview.lua").read_bytes()
 manifest = headers + [""] + [name.replace("/", "\\") for name in entries]
+entries["Logo.tga"] = (runtime / "Logo.tga").read_bytes()
 entries["WhatsTheProfit.toc"] = ("\n".join(manifest) + "\n").encode()
 target = root / "dist" / "WhatsTheProfit-preview.zip"
 target.parent.mkdir(exist_ok=True)

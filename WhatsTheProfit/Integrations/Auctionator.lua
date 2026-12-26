@@ -7,7 +7,7 @@ local scanBus
 local function marketKey()
     local realm = GetRealmID and GetRealmID() or GetRealmName and GetRealmName()
     local faction = UnitFactionGroup and UnitFactionGroup("player")
-    if realm and faction then
+    if realm and realm ~= "" and faction and faction ~= "" then
         return table.concat({GetCurrentRegion and GetCurrentRegion() or "?", realm, faction}, "/")
     end
 end
@@ -43,15 +43,15 @@ local function watchFullScans(root)
     if #names == 0 then return end
     local listener = {}
     function listener:ReceiveEvent(event)
-        if Auctionator ~= root or scanBus ~= bus or not accepted[event] then return end
+        if Auctionator ~= root or not api or scanBus ~= bus or not accepted[event] then return end
         local key = marketKey()
         if not key then return end
         if type(W.options.fullScans) ~= "table" then W.options.fullScans = {} end
         W.options.fullScans[key] = time()
-        if subscribed ~= api then
-            market.invalidate()
-            if market.onUpdate then market.onUpdate() end
-        end
+        -- Completion can arrive independently of a DB update. The UI
+        -- coalesces both notifications before reading any prices.
+        market.invalidate()
+        if market.onUpdate then market.onUpdate() end
     end
     local ok, registered = pcall(bus.Register, bus, listener, names)
     if ok and registered ~= false then scanBus = bus end

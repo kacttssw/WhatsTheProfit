@@ -10,26 +10,47 @@ local function item(id)
 end
 A.item=item
 
-local function requirements(recipe, stone)
-    local unresolved=recipe.requirementsUnknown
-    local names={}
+local function toolID(req,stone)
+    if W.Fees.integer(req.itemID,1) then return req.itemID end
+    if req.name=="Philosopher's Stone" or req.name==stone.name then return 9149 end
+    local lookup=C_Item and C_Item.GetItemInfoInstant or GetItemInfoInstant
+    if lookup and req.name~="?" then
+        local ok,id=pcall(lookup,req.name)
+        if ok and W.Fees.integer(id,1) then return id end
+    end
+end
+
+-- Ownership belongs to this analysis pass, never to the saved schematic.
+local function requirements(recipe,stone,resolve)
+    if #recipe.requirements==0 then return recipe,"" end
+    local types=Enum and Enum.RecipeRequirementType or {}
+    local names,seen={},{}
+    local live={}
+    for key,value in pairs(recipe) do live[key]=value end
+    live.tools={}
     for _,req in ipairs(recipe.requirements) do
         local name=req.name
-        if req.type==1 and (name==stone.name or name=="Philosopher's Stone") then
-            local count=C_Item and C_Item.GetItemCount or GetItemCount
-            local ok,n=pcall(count,9149,true)
-            if ok and type(n)=="number" and n>0 then
-                name=name.." (owned)"
-            else
-                unresolved=true
+        if req.type==(types.Totem or 1) then
+            local id=toolID(req,stone)
+            local tool=id and resolve(id)
+            if tool and not req.itemID and tool.name~=name and name~="Philosopher's Stone" then tool=nil end
+            if not tool then
+                live.requirementsUnknown=true
                 name=name.." (unverified)"
+            elseif not seen[id] then
+                seen[id]=true
+                live.tools[#live.tools+1]=tool
+                name=(tool.name or name)..(tool.owned and " (owned)" or
+                    (tool.owned==false and " (buy once)" or " (unverified)"))
+            else
+                name=nil
             end
-        elseif req.type~=0 then
-            unresolved=true
+        elseif req.type~=(types.SpellFocus or 0) and not (types.Area and req.type==types.Area) then
+            live.requirementsUnknown=true
         end
         names[#names+1]=name
     end
-    return unresolved, table.concat(names,", ")
+    return live,table.concat(names,", ")
 end
 
 function A.calculate(recipe,quotes,crafts)
@@ -94,6 +115,29 @@ function A.refresh(done)
         end
     end
     local stone=item(9149)
+    local tools={}
+    local function resolve(id)
+        if tools[id] then return tools[id] end
+        local meta=items[id] or item(id)
+        items[id]=meta
+        if not meta.name then waiting=true end
+        local tool={itemID=id,name=meta.name}
+        tools[id]=tool
+        local count=C_Item and C_Item.GetItemCount or GetItemCount
+        local ok,n=pcall(count,id,true)
+        if ok and W.Fees.integer(n,0) then
+            if n>0 then
+                tool.owned=true
+            elseif meta.bind==0 or meta.bind==2 or meta.bind==3 then
+                tool.owned=false
+                if connected and not quotes[id] and not issues[id] then
+                    local valid,missing=market.snapshot({[id]=true})
+                    quotes[id],issues[id]=valid[id],missing[id]
+                end
+            end
+        end
+        return tool
+    end
     local i,j=1,1
     A.busy=true
     local function step()
@@ -120,7 +164,7 @@ function A.refresh(done)
             return C_Timer.After(0,step)
         end
         for k=j,math.min(j+19,#recipes) do
-            local recipe=recipes[k]
+            local recipe,required=requirements(recipes[k],stone,resolve)
             local product=items[recipe.output.itemID]
             local r=A.calculate(recipe,quotes,1)
             if product.bound or r.status=="notTradable" then
@@ -131,11 +175,10 @@ function A.refresh(done)
                 stats.skipped=stats.skipped+1
                 exclude(recipe.recipeID,recipe.name,r.reason)
             else
-                local uncertain,required=requirements(recipe,stone)
                 local row={id=recipe.recipeID,recipe=recipe,product=product,result=r,
                     name=recipe.name, key=recipe.name:lower(),cost=r.materialCost,
-                    profit=r.netProfit,roi=r.roi,uncertain=uncertain,required=required,
-                    incomplete=r.status~="estimated"}
+                    profit=r.netProfit,roi=r.roi,uncertain=r.unknownOwnership,required=required,
+                    incomplete=r.netProfit==nil}
                 if row.incomplete then stats.missing=stats.missing+1
                 elseif row.profit>0 then stats.positive=stats.positive+1 end
                 rows[#rows+1]=row

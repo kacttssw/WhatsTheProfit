@@ -16,6 +16,69 @@ then filters cached estimates. Treat results below clock resolution as
 unmeasured. Timings exclude client APIs, live scans, combat and rendering.
 The diagnostic checks below do not validate the production runtime.
 
+## Stabilization checks for Forever 1.60.1 (71619), enUS, Auctionator 360
+
+Pending in-game verification. Record the actual build and locale, UI scale,
+Auctionator version, recipe ID, steps and any Lua error. No trades, crafting,
+profession changes or deletion of saved settings are required.
+
+**Minimap and logo (pending).** Start the client with the new texture installed.
+Check the hammer and coins on the minimap and window titles. Right-click
+before opening the board and verify Settings opens alone. Left-click twice
+to open and close WTP. Compare the hover timestamp with the footer. Drag
+around the rim at two UI scales and verify release does not open the board.
+Check position after `/reload`. Disable Show minimap button, save, reload
+and restore via `/wtp settings`. Check that clicks and dragging do nothing
+in combat and work again afterward. Confirm native minimap controls still work.
+
+**Auction House shortcut (pending).** Open the Auction House with the
+minimap button hidden. Check for a single WhatsTheProfit button with the
+hammer icon above the window, or beside/below it if space is limited.
+Switch between Blizzard and Auctionator tabs, including Full Scan, and
+check the close button, tabs and history panel for overlap at two UI scales.
+Compare the tooltip with the minimap after a scan. Both should separate
+the scan reminder from the click instructions with a blank line. Only the
+minimap should mention dragging. Left-click twice to open and close WTP,
+then right-click for settings. Neither action should start a scan. Close
+and reopen the Auction House twice. The shortcut should disappear with
+its parent and return without duplicates.
+
+1. **Catalog and combat.** Use `/reload`, open `/wtp` and click Reset.
+   Open each profession with native filters cleared. Confirm the learned
+   and unlearned counts. Close one mid-read, reopen it and check that the
+   previous book survives. After normal combat, confirm updates resume.
+   Check a second character if available. Only during a planned profession
+   change, check after about four seconds out of combat that the old entry
+   disappears, a selected old profession resets to All professions, and
+   reopening the new profession adds its recipes.
+2. **Full Scan.** Note the footer time. Click Refresh and search one item
+   manually. Neither should advance it. Finish a Full Scan in Auctionator.
+   Check the local completion time, then use `/reload` and confirm it stays.
+3. **Fee and yield.** Select All, clear Profitable only and leave the budget
+   blank. Try `/wtp 7837` (Fire Oil) or another fixed-yield recipe. Compare
+   the client schematic and Auctionator unit quotes. At ten crafts expect
+   ten times the inputs and output of one craft (20 units for a yield of two).
+   The list stays at one craft. With a 5% fee, multiply gross copper by
+   0.05 and round up once. Profit equals gross minus fee minus materials.
+   Compare any existing successful sale receipt for a stack with its total,
+   quantity, returned deposit, cut and payout. Keep the rule provisional
+   until confirmed against receipts, especially near rounding boundaries.
+4. **Capital.** With a complete quote, enter exactly the one-craft capital
+   in gold, then subtract 0.0001g. The recipe should disappear only at the
+   lower limit. Restore the exact limit and increase the batch to ten.
+   Expect a batch warning if capital exceeds the budget. Check a transmute
+   such as `/wtp 17187` with a Philosopher's Stone, including a banked one
+   if available. Check another recipe requiring an unowned tradeable tool
+   if available. The tool is charged once in capital and never in operating
+   profit. An unpriced or unresolved requirement fails an active budget.
+   Station requirements such as Alchemy Lab are not purchases. The price
+   of the item that teaches the recipe stays informational.
+5. **Fallback and startup.** Disable Auctionator and reload. Expect unavailable
+   prices without Lua errors. Re-enable it and reload. For a clean client
+   check use a separate test installation or a character with no WTP history.
+   A fresh character should have an empty catalog until professions are
+   opened. Leave the development junction and existing saved data intact.
+
 ## Window test build
 
 Build with `python tools/package_ui.py`. Install the folder from the ZIP

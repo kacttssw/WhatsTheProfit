@@ -14,8 +14,9 @@ and version changes with the maintainer before implementing them.
 
 ## Distribution
 
-There is no player release yet. Agree on the license and initial version
-before distribution. Prepare a runtime ZIP with WhatsTheProfit/WhatsTheProfit.toc
+Run `python tools/package_release.py` after the offline tests. The versioned
+folder under `dist/` contains both archives and their SHA-256 hashes.
+Prepare a runtime ZIP with WhatsTheProfit/WhatsTheProfit.toc
 and only its dependencies and required notices. Verify each entry and archive
 integrity. Match the TOC, changelog, tag and English release notes. Use the
 runtime ZIP for CurseForge and include the matching source ZIP and SHA256SUMS.txt

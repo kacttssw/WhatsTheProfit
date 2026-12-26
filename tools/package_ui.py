@@ -19,7 +19,7 @@ if binding is None or binding.get("name") != "WHATSTHEPROFIT_TOGGLE":
     raise ValueError("Missing toggle binding")
 
 files = {"WhatsTheProfit/" + name: (runtime / name).read_bytes()
-         for name in [toc.name, "Bindings.xml", *scripts]}
+           for name in [toc.name, "Bindings.xml", "Logo.tga", *scripts]}
 target = root / "dist" / "WhatsTheProfit-ui-test.zip"
 target.parent.mkdir(exist_ok=True)
 with ZipFile(target, "w", ZIP_DEFLATED) as archive:

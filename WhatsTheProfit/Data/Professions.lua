@@ -11,7 +11,8 @@ end
 
 local function context(api)
     if not api or InCombatLockdown() then return nil end
-    for _, key in ipairs({"IsTradeSkillLinked","IsTradeSkillGuild","IsNPCCrafting"}) do
+    if query(api.IsTradeSkillReady)==false then return nil end
+    for _, key in ipairs({"IsTradeSkillLinked","IsTradeSkillGuild","IsNPCCrafting","IsDataSourceChanging"}) do
         if type(api[key]) == "function" then
             local ok, foreign = pcall(api[key])
             if not ok or foreign then return nil end
@@ -20,6 +21,58 @@ local function context(api)
     local line = query(api.GetBaseProfessionInfo)
     if type(line) == "table" and W.Fees.integer(line.professionID,1)
         and W.Fees.integer(line.skillLevel,1) then return line end
+end
+
+-- Nil slots between professions are normal. A failed lookup or a roster
+-- with no return slots cannot establish that a profession was abandoned.
+local function ownership(...)
+    local count = select("#", ...)
+    if count == 0 then return nil end
+    local owned = {}
+    for i=1,count do
+        local index = select(i, ...)
+        if index ~= nil then
+            if not W.Fees.integer(index, 1) then return nil end
+            local name, _, rank, _, _, _, id = GetProfessionInfo(index)
+            if not W.Fees.integer(id, 1) or not W.Fees.integer(rank, 1)
+                or type(name) ~= "string" or name == "" then return nil end
+            owned[id], owned[name] = true, true
+        end
+    end
+    if not next(owned) and count < 5 then return nil end
+    return owned
+end
+
+local function readOwnership()
+    return ownership(GetProfessions())
+end
+
+local rosterToken = 0
+function reader.checkOwnership()
+    rosterToken = rosterToken + 1
+    if type(GetProfessions) ~= "function" or type(GetProfessionInfo) ~= "function"
+        or not next(W.Catalog.books) or InCombatLockdown() then return end
+    local token = rosterToken
+    local function check(previous)
+        if token ~= rosterToken or InCombatLockdown() then return end
+        local ok, owned = pcall(readOwnership)
+        if not ok or not owned then return end
+        local missing = {}
+        for id,book in pairs(W.Catalog.books) do
+            if not owned[id] and not owned[book.name] then
+                if previous and previous[id] ~= book then return end
+                missing[id] = book
+            end
+        end
+        if not next(missing) then return end
+        if not previous then
+            C_Timer.After(3, function() check(missing) end)
+            return
+        end
+        for id in pairs(previous) do if not missing[id] then return end end
+        if W.Catalog.retire(missing) and reader.onRetire then reader.onRetire() end
+    end
+    C_Timer.After(1, function() check(nil) end)
 end
 
 function reader.cancel()
@@ -44,7 +97,7 @@ function reader.request(manual)
         end)
     end
     local api = C_TradeSkillUI
-    local expected
+    local expected, previous
     local function start(attempt)
         local line = context(api)
         local ids = line and query(api.GetAllRecipeIDs)
@@ -54,7 +107,10 @@ function reader.request(manual)
             end
             return finish(nil,"Open your own profession out of combat and retry.")
         end
-        expected = expected or line.professionID
+        if not expected then
+            expected = line.professionID
+            previous = W.Catalog.books[expected]
+        end
         if expected ~= line.professionID then return finish(nil,"Profession changed.") end
         local book = {id=expected, name=line.professionName or tostring(expected),
             skill=line.skillLevel, maxSkill=line.maxSkillLevel, total=#ids,
@@ -102,6 +158,7 @@ function reader.request(manual)
                 if attempt < 3 then return later(0.4,function() start(attempt+1) end) end
                 return finish(nil,"Incomplete data. Catalog unchanged. Clear filters and retry.")
             end
+            if previous and previous.inactive then return finish(nil,"Profession changed.") end
             book.scannedAt = time()
             local ok, reason = W.Catalog.commit(book)
             if not ok then return finish(nil,"Catalog unchanged: " .. reason .. ". Clear filters and retry.") end

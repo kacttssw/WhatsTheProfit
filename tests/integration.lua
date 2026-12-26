@@ -137,6 +137,17 @@ check("scan","Open your own")
 linked=false
 assert(W.Catalog.books[171]==original)
 local api=game.C_TradeSkillUI
+local allIDs=api.GetAllRecipeIDs
+api.GetAllRecipeIDs=function() return {unpack(lists[171],1,20)} end
+check("scan","partial profession list")
+assert(W.Catalog.books[171]==original and original.unlearned.count==177)
+api.GetAllRecipeIDs=allIDs
+api.IsTradeSkillReady=function() return false end
+check("scan","Open your own")
+api.IsTradeSkillReady=nil
+api.IsDataSourceChanging=function() return true end
+check("scan","Open your own")
+api.IsDataSourceChanging=nil
 api.GetRecipeRequirements=function() return {{name="Test tool",type=1}} end
 output={}
 event("TRADE_SKILL_LIST_UPDATE")

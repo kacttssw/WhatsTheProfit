@@ -1,0 +1,17 @@
+WhatsTheProfit (WTP)
+Copyright (C) 2026 WhatsTheProfit contributors
+
+WhatsTheProfit is free software. You may redistribute and modify it under
+the terms of the GNU General Public License as published by the Free
+Software Foundation, version 3 only (GPL-3.0-only).
+
+This program is distributed without any warranty, including the implied
+warranties of merchantability and fitness for a particular purpose.
+See COPYING.txt in the addon archive or LICENSE in the source repository
+for the full terms.
+
+Third-party data
+
+Data/RecipeItems.lua contains recipe item mappings derived from
+What's Training? 12.1.1 by Sveng. Its original MIT copyright and
+permission notice are preserved in that file.

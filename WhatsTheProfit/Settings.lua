@@ -3,7 +3,8 @@ local S = {}
 W.Settings = S
 
 function S.defaults()
-    return {feeBps=500, maxAgeDays=2, rememberFilters=true, rememberPosition=true, warnings=true}
+    return {feeBps=500, maxAgeDays=2, rememberFilters=true, rememberPosition=true, warnings=true,
+        showMinimap=true, minimapAngle=math.rad(205)}
 end
 
 function S.resetFilters()
@@ -32,6 +33,9 @@ function S.load()
     if not W.Fees.integer(db.feeBps,0,9999) then db.feeBps=500 end
     if not W.Fees.integer(db.maxAgeDays,0,365) then db.maxAgeDays=2 end
     W.options=db
+    if not (db.minimapAngle>=-math.pi and db.minimapAngle<=2*math.pi) then
+        db.minimapAngle=defaults.minimapAngle
+    end
     local saved=WhatsTheProfitCharacterSettings.filters
     S.resetFilters()
     if db.rememberFilters and type(saved)=="table" then

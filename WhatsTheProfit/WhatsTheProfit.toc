@@ -1,6 +1,10 @@
 ## Interface: 16001
 ## Title: WhatsTheProfit (WTP)
 ## Author: Kacttus Software
+## X-Website: https://github.com/kacttssw/WhatsTheProfit
+## Version: 0.8.1
+## X-License: GPL-3.0-only
+## IconTexture: Interface\AddOns\WhatsTheProfit\Logo.tga
 ## Notes: Compare estimated crafting profit and return on investment. Type /wtp.
 ## OptionalDeps: Auctionator
 ## SavedVariables: WhatsTheProfitSettings
@@ -20,5 +24,6 @@ UI\RecipeList.lua
 UI\RecipeDetails.lua
 UI\SettingsWindow.lua
 UI\MainWindow.lua
+UI\Launchers.lua
 Commands.lua
 Runtime.lua
